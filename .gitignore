@@ -25,3 +25,5 @@ builds/*
 *temp*
 tmp/
 
+# agent stuff
+.agents/tasks/*
