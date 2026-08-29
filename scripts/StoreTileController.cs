@@ -8,6 +8,7 @@ public partial class StoreTileController : TileController
     public int AvailableServiceCapacity { get; private set; }
     public int MaxSupplyCapacity { get; private set; }
     public int SuppliesCount { get; private set; }
+    public bool IsUpgraded { get; private set; }
 
     public static readonly int BaseMaxSupplyCapacity = 2;
 
@@ -17,6 +18,26 @@ public partial class StoreTileController : TileController
         TilePosition = tilePosition;
         StoreUid = storeUid;
         MaxSupplyCapacity = BaseMaxSupplyCapacity;
+        IsUpgraded = false;
+    }
+
+    public bool TryUpgrade()
+    {
+        if (!Multiplayer.IsServer())
+        {
+            throw new InvalidOperationException("Tried to upgrade store from client");
+        }
+
+        if (IsUpgraded) return false;
+
+        ApplyUpgradeSync();
+        return true;
+    }
+
+    public void ApplyUpgradeSync()
+    {
+        IsUpgraded = true;
+        MaxSupplyCapacity = BaseMaxSupplyCapacity + 1;
     }
 
     public void ResetAvailableServiceCapacity()

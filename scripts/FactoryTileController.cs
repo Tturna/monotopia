@@ -7,15 +7,40 @@ public partial class FactoryTileController : TileController
 {
     public string FactoryUid { get; private set; } = null!;
     public EmpireController OwnerEmpire { get; private set; } = null!;
-    public int ProductGenerationRate { get; private set; } = 3;
+    public bool IsUpgraded { get; private set; }
+    public int ProductGenerationRate { get; private set; } = BaseProductGenerationRate;
     public int ProductsSuppliedCount { get; private set; }
     public Dictionary<StoreTileController, int> SupplyTargetsAndCounts { get; private set; } = new();
+
+    public const int BaseProductGenerationRate = 3;
+    public const int UpgradedProductGenerationRate = 4;
+
+    public bool TryUpgrade()
+    {
+        if (!Multiplayer.IsServer())
+        {
+            throw new InvalidOperationException("Tried to upgrade factory from client");
+        }
+
+        if (IsUpgraded) return false;
+
+        ApplyUpgradeSync();
+        return true;
+    }
+
+    public void ApplyUpgradeSync()
+    {
+        IsUpgraded = true;
+        ProductGenerationRate = UpgradedProductGenerationRate;
+    }
 
     public void InitializeFactory(Vector2I tilePosition, EmpireController ownerEmpire, string factorfactory)
     {
         TilePosition = tilePosition;
         FactoryUid = factorfactory;
         OwnerEmpire = ownerEmpire;
+        IsUpgraded = false;
+        ProductGenerationRate = BaseProductGenerationRate;
     }
 
     public void ServeProducts(StoreTileController targetStore, int amount)

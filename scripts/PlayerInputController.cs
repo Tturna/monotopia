@@ -46,10 +46,76 @@ public partial class PlayerInputController : Node2D
             {
                 RequestSpawnFactory();
             }
+            else if (keyEvent.Keycode == Key.I)
+            {
+                RequestUpgradeAtTile(GetMouseTilePosition());
+            }
         }
 	}
 
 #region DEBUG
+    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer)]
+    private void RequestUpgradeAtTile(Vector2I tilePosition)
+    {
+        var isServer = Multiplayer.IsServer();
+
+        if (!isServer)
+        {
+            RpcId(1, MethodName.RequestUpgradeAtTile, tilePosition);
+            return;
+        }
+
+        var requesterPeerId = isServer ? 1 : Multiplayer.GetRemoteSenderId();
+
+        if (requesterPeerId == 0)
+        {
+            throw new InvalidOperationException("No valid peer ID given when handling building upgrade request");
+        }
+
+        HandleUpgradeRequest(requesterPeerId, tilePosition);
+    }
+
+    private void HandleUpgradeRequest(long requesterPeerId, Vector2I tilePosition)
+    {
+        if (!Multiplayer.IsServer())
+        {
+            throw new InvalidOperationException("Tried to handle building upgrade request from client");
+        }
+
+        if (!EntitySelector.TryGetTile(tilePosition, out var target) || target is null)
+        {
+            throw new InvalidOperationException($"Rejected building upgrade: no tile at {tilePosition}.");
+        }
+
+        var empire = EmpireController.GetPeerEmpire(requesterPeerId);
+        if (!empire.TryUpgradeBuilding(target)) return;
+        Rpc(MethodName.SyncBuildingUpgrade, tilePosition);
+    }
+
+    [Rpc()]
+    private void SyncBuildingUpgrade(Vector2I tilePosition)
+    {
+        if (!EntitySelector.TryGetTile(tilePosition, out var target) || target is null)
+        {
+            throw new InvalidOperationException($"Rejected upgrade sync: no tile at {tilePosition}.");
+        }
+
+        switch (target)
+        {
+            case StoreTileController store:
+                if (store.IsUpgraded) return;
+                store.ApplyUpgradeSync();
+                break;
+            case FactoryTileController factory:
+                if (factory.IsUpgraded) return;
+                factory.ApplyUpgradeSync();
+                factory.OwnerEmpire.RecalculateProductGenerationRate();
+                break;
+            default:
+                throw new InvalidOperationException($"Rejected upgrade sync: tile at {tilePosition} is not a building.");
+        }
+    }
+
     private void RequestSpawnStore()
     {
         if (!Multiplayer.IsServer())

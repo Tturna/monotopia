@@ -8,6 +8,7 @@ public partial class EmpireController : Node2D
 	public string EmpireUid { get; private set; } = null!;
 	public bool IsPlayerEmpire { get; private set; }
 	public Color EmpirePrimaryColor { get; private set; }
+    public const int BuildingUpgradeCost = 5;
     public int ProductGenerationRate { get; private set; }
     public int CustomerCount { get; private set; }
 	public int Coins { get; private set; }
@@ -190,12 +191,11 @@ public partial class EmpireController : Node2D
 		hqController.InitializeHq(tilePosition, ownerEmpire: this, newHqUid);
 		EntitySelector.SetHq(newHqUid, hqController);
         IsHqCreated = true;
-        ProductGenerationRate += hqController.BaseProductsGenerated;
+        RecalculateProductGenerationRate();
         TotalCoinIncome += hqController.CoinsGenerated;
 
         if (IsPlayerEmpire)
         {
-            ProductGenerationRateUpdated?.Invoke(ProductGenerationRate);
             CoinsUpdated?.Invoke(Coins, TotalCoinIncome);
         }
 	}
@@ -211,8 +211,66 @@ public partial class EmpireController : Node2D
     {
         var factoryController = TileGrid.AddFactory(tilePosition);
         factoryController.InitializeFactory(tilePosition, this, newFactoryUid);
-        ProductGenerationRate += factoryController.ProductGenerationRate;
-        ProductGenerationRateUpdated?.Invoke(ProductGenerationRate);
+        factories.Add(factoryController);
+        RecalculateProductGenerationRate();
+    }
+
+    public void RecalculateProductGenerationRate()
+    {
+        var totalRate = hq?.BaseProductsGenerated ?? 0;
+        foreach (var factory in factories)
+        {
+            totalRate += factory.ProductGenerationRate;
+        }
+
+        ProductGenerationRate = totalRate;
+        if (IsPlayerEmpire)
+        {
+            ProductGenerationRateUpdated?.Invoke(ProductGenerationRate);
+        }
+    }
+
+    public bool TryUpgradeBuilding(TileController target)
+    {
+        if (!Multiplayer.IsServer())
+        {
+            throw new InvalidOperationException("Tried to upgrade building from client");
+        }
+
+        if (target is not StoreTileController && target is not FactoryTileController)
+        {
+            throw new InvalidOperationException("Rejected building upgrade: target is not a store or factory.");
+        }
+
+        if ((target is StoreTileController store && store.OwnerEmpire != this) ||
+            (target is FactoryTileController factory && factory.OwnerEmpire != this))
+        {
+            throw new InvalidOperationException("Rejected building upgrade: building is not owned by the requesting empire.");
+        }
+
+        if (Coins < BuildingUpgradeCost)
+        {
+            throw new InvalidOperationException("Rejected building upgrade: insufficient coins.");
+        }
+
+        var upgraded = target switch
+        {
+            StoreTileController storeTarget => storeTarget.TryUpgrade(),
+            FactoryTileController factoryTarget => factoryTarget.TryUpgrade(),
+            _ => false
+        };
+        if (!upgraded)
+        {
+            throw new InvalidOperationException("Rejected building upgrade: building is already upgraded.");
+        }
+
+        if (target is FactoryTileController)
+        {
+            RecalculateProductGenerationRate();
+        }
+
+        RequestSetCoinState(Coins - BuildingUpgradeCost, TotalCoinIncome);
+        return true;
     }
 
 	public void RequestUpdateCoins(int change)
