@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" uid="uid://bvkmb23pk35le" path="res://scenes/Tile.tscn" id="2_kyk2p"]
 [ext_resource type="PackedScene" uid="uid://rxuropmlnqyg" path="res://scenes/ResidentialTile.tscn" id="3_ocgqw"]
 [ext_resource type="PackedScene" uid="uid://c4ae5yt0wa1il" path="res://scenes/Hq.tscn" id="4_754j2"]
+[ext_resource type="PackedScene" uid="uid://kf0vsoh28ngq" path="res://scenes/OpenRealEstateTile.tscn" id="4_kbe8o"]
 [ext_resource type="Texture2D" uid="uid://drabk7btini6x" path="res://sprites/villagetile.png" id="4_sv1m6"]
 [ext_resource type="Texture2D" uid="uid://ceb6fnywpv652" path="res://sprites/towntile.png" id="5_a8wo8"]
 [ext_resource type="PackedScene" uid="uid://d26hdup5hq6af" path="res://scenes/StoreTile.tscn" id="5_jhsr3"]
@@ -42,6 +43,7 @@
 script = ExtResource("1_vjgi4")
 TileScene = ExtResource("2_kyk2p")
 ResidentialTileScene = ExtResource("3_ocgqw")
+OpenRealEstateTileScene = ExtResource("4_kbe8o")
 HqScene = ExtResource("4_754j2")
 StoreScene = ExtResource("5_jhsr3")
 FactoryScene = ExtResource("6_754j2")
