@@ -21,9 +21,13 @@ export_presets.cfg
 build/*
 builds/*
 
+# Python
+*pycache*
+
 # etc.
 *temp*
 tmp/
+utility_scripts/image_to_cs_vectors/maps/*
 
 # agent stuff
 .agents/tasks/*
