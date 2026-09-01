@@ -208,7 +208,8 @@ public partial class TileGrid : Node2D
     [Rpc()]
     private void SyncRealEstateTile(Vector2I tilePosition)
     {
-        Instance.AddMapElement(tilePosition, Instance.OpenRealEstateTileScene);
+        var tile = (TileController)Instance.AddMapElement(tilePosition, Instance.OpenRealEstateTileScene);
+        EntitySelector.SetTile(tilePosition, tile);
         EntitySelector.SetRealEstateTile(tilePosition, isUsedUp: false);
     }
 
@@ -235,9 +236,8 @@ public partial class TileGrid : Node2D
     {
         foreach (var tilePosition in openRealEstateTilePositions)
         {
-            // TODO: Consider if the open real estate tile node should be stored somewhere
-            // so it can be freed when necessary
-            Instance.AddMapElement(tilePosition, Instance.OpenRealEstateTileScene);
+            var tile = (TileController)Instance.AddMapElement(tilePosition, Instance.OpenRealEstateTileScene);
+            EntitySelector.SetTile(tilePosition, tile);
             EntitySelector.SetRealEstateTile(tilePosition, isUsedUp: false);
             Rpc(MethodName.SyncRealEstateTile, tilePosition);
         }
@@ -270,6 +270,25 @@ public partial class TileGrid : Node2D
     public static HqController AddHq(Vector2I tilePosition)
     {
         return AddSpecialTile<HqController>(tilePosition, Instance.HqScene);
+    }
+
+    public static TileController RestoreOpenRealEstateTile(Vector2I tilePosition)
+    {
+        if (!EntitySelector.TryGetRealEstateTile(tilePosition, out var isUsedUp))
+        {
+            throw new InvalidOperationException($"Given tile {tilePosition} was never a real estate tile");
+        }
+
+        if (!isUsedUp)
+        {
+            throw new InvalidOperationException($"Given real estate tile {tilePosition} is not in use. Nothing to restore.");
+        }
+
+        var restoredTile = (TileController)Instance.AddMapElement(tilePosition, Instance.OpenRealEstateTileScene);
+        EntitySelector.SetTile(tilePosition, restoredTile);
+        EntitySelector.SetRealEstateTile(tilePosition, isUsedUp: false);
+
+        return restoredTile;
     }
 
     // Adding a store or a factory at this point assumes real estate tile validation is done

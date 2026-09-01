@@ -14,6 +14,7 @@ public partial class FactoryTileController : TileController
 
     public const int BaseProductGenerationRate = 3;
     public const int UpgradedProductGenerationRate = 4;
+    public const int BaseCoinRefundOnSale = 2;
 
     public bool TryUpgrade()
     {
@@ -66,26 +67,26 @@ public partial class FactoryTileController : TileController
 
     public void WithdrawProducts(StoreTileController targetStore, int amount)
     {
-        if (ProductsSuppliedCount - amount < 0)
+        if (amount <= 0 || ProductsSuppliedCount < amount || !SupplyTargetsAndCounts.TryGetValue(targetStore, out var supplied) || supplied < amount)
         {
-            throw new InvalidOperationException("Tried to withdraw more products than are served");
+            throw new InvalidOperationException("Invalid factory supply withdrawal.");
+        }
+
+        if (targetStore.SuppliesCount < amount)
+        {
+            throw new InvalidOperationException("Tried to withdraw more products than are in the target store");
         }
 
         ProductsSuppliedCount -= amount;
+        targetStore.RemoveSupplies(amount);
 
-        if (SupplyTargetsAndCounts.ContainsKey(targetStore))
+        if (supplied == amount)
         {
-            if (amount > SupplyTargetsAndCounts[targetStore])
-            {
-                throw new InvalidOperationException($"Tried to withdraw more products from store at {targetStore.TilePosition} than what is served there from this factory.");
-            }
-
-            SupplyTargetsAndCounts[targetStore] -= amount;
-            targetStore.RemoveSupplies(amount);
+            SupplyTargetsAndCounts.Remove(targetStore);
         }
         else
         {
-            throw new InvalidOperationException("Tried to withdraw products from store that is not being served by this factory. This should never happen.");
+            SupplyTargetsAndCounts[targetStore] = supplied - amount;
         }
     }
 
@@ -93,8 +94,12 @@ public partial class FactoryTileController : TileController
     {
         foreach (var store in SupplyTargetsAndCounts.Keys)
         {
-            var allServedProductsToStoreCount = SupplyTargetsAndCounts[store];
-            WithdrawProducts(store, allServedProductsToStoreCount);
+            WithdrawProducts(store, SupplyTargetsAndCounts[store]);
+        }
+
+        if (ProductsSuppliedCount != 0 || SupplyTargetsAndCounts.Count != 0)
+        {
+            throw new InvalidOperationException("Factory retained products after withdrawal.");
         }
     }
 }

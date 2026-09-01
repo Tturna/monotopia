@@ -10,7 +10,8 @@ public partial class StoreTileController : TileController
     public int SuppliesCount { get; private set; }
     public bool IsUpgraded { get; private set; }
 
-    public static readonly int BaseMaxSupplyCapacity = 2;
+    public const int BaseMaxSupplyCapacity = 2;
+    public const int BaseCoinRefundOnSale = 3;
 
     public void InitializeStore(Vector2I tilePosition, EmpireController ownerEmpire, string storeUid)
     {
@@ -43,6 +44,17 @@ public partial class StoreTileController : TileController
     public void ResetAvailableServiceCapacity()
     {
         AvailableServiceCapacity = SuppliesCount;
+    }
+
+    public void ClearSupplies()
+    {
+        if (SuppliesCount < 0 || AvailableServiceCapacity < 0)
+        {
+            throw new InvalidOperationException("Store has invalid supply state.");
+        }
+
+        SuppliesCount = 0;
+        AvailableServiceCapacity = 0;
     }
 
     public int ServeCustomers(int amount)

@@ -273,6 +273,74 @@ public partial class EmpireController : Node2D
         return true;
     }
 
+    public void SellBuilding(TileController target, bool refund)
+    {
+        if (Multiplayer.GetRemoteSenderId() == 0 && !Multiplayer.IsServer())
+        {
+            throw new InvalidOperationException("Tried to sell building without RPC");
+        }
+
+        if (target is HqController || (target is not StoreTileController && target is not FactoryTileController))
+        {
+            throw new InvalidOperationException("Only stores and factories can be sold.");
+        }
+
+        if (target is StoreTileController store && store.OwnerEmpire != this || target is FactoryTileController targetFactory && targetFactory.OwnerEmpire != this)
+        {
+            throw new InvalidOperationException("Building is not owned by this empire.");
+        }
+
+        if (!EntitySelector.TryGetTile(target.TilePosition, out var current) || current != target)
+        {
+            throw new InvalidOperationException("Building is not the current tile at its position.");
+        }
+
+        if (target is StoreTileController soldStore)
+        {
+            if (hq?.SupplyTarget == soldStore)
+            {
+                hq.WithdrawProducts();
+            }
+
+            foreach (var factory in factories.ToArray())
+            {
+                if (factory.SupplyTargetsAndCounts.ContainsKey(soldStore))
+                {
+                    factory.WithdrawProducts(soldStore, factory.SupplyTargetsAndCounts[soldStore]);
+                }
+            }
+
+            soldStore.ClearSupplies();
+            stores.Remove(soldStore);
+
+            if (refund)
+            {
+                RequestSetCoinState(Coins + StoreTileController.BaseCoinRefundOnSale, TotalCoinIncome);
+            }
+        }
+        else
+        {
+            var soldFactory = (FactoryTileController)target;
+
+            soldFactory.WithdrawAllProducts();
+            factories.Remove(soldFactory);
+            RecalculateProductGenerationRate();
+
+            if (refund)
+            {
+                RequestSetCoinState(Coins + FactoryTileController.BaseCoinRefundOnSale, TotalCoinIncome);
+            }
+        }
+
+        if (SelectedTile == target)
+        {
+            Deselect();
+        }
+
+        RecalculateCustomersAndIncome();
+        TileGrid.RestoreOpenRealEstateTile(target.TilePosition);
+    }
+
 	public void RequestUpdateCoins(int change)
 	{
 		RequestSetCoinState(Coins + change, TotalCoinIncome);

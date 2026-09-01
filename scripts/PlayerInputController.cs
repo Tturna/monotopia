@@ -50,10 +50,64 @@ public partial class PlayerInputController : Node2D
             {
                 RequestUpgradeAtTile(GetMouseTilePosition());
             }
+            else if (keyEvent.Keycode == Key.H)
+            {
+                RequestSellAtTile(GetMouseTilePosition());
+            }
         }
 	}
 
 #region DEBUG
+    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
+    private void RequestSellAtTile(Vector2I tilePosition)
+    {
+        if (!Multiplayer.IsServer())
+        {
+            RpcId(1, MethodName.RequestSellAtTile, tilePosition);
+            return;
+        }
+
+        var requesterPeerId = Multiplayer.GetUniqueId();
+
+        if (Multiplayer.GetRemoteSenderId() != 0)
+        {
+            requesterPeerId = Multiplayer.GetRemoteSenderId();
+        }
+
+        if (!EntitySelector.TryGetTile(tilePosition, out var target) ||
+            target is not StoreTileController && target is not FactoryTileController)
+        {
+            return;
+        }
+
+        var empire = EmpireController.GetPeerEmpire(requesterPeerId);
+
+        if (target is StoreTileController store && store.OwnerEmpire != empire || 
+            target is FactoryTileController targetFactory && targetFactory.OwnerEmpire != empire)
+        {
+            throw new InvalidOperationException("Rejected building sale: building is not owned by requester.");
+        }
+
+        empire.SellBuilding(target, refund: true);
+        Rpc(MethodName.SyncSellBuilding, empire.EmpireUid, tilePosition);
+    }
+
+    [Rpc()]
+    private void SyncSellBuilding(string empireUid, Vector2I tilePosition)
+    {
+        if (!EntitySelector.TryGetEmpire(empireUid, out var empire) || empire is null)
+        {
+            throw new InvalidOperationException("Rejected sale sync: empire not found.");
+        }
+
+        if (!EntitySelector.TryGetTile(tilePosition, out var target) || target is null)
+        {
+            throw new InvalidOperationException("Rejected sale sync: target not found.");
+        }
+
+        empire.SellBuilding(target, refund: false);
+    }
+
     [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer)]
     private void RequestUpgradeAtTile(Vector2I tilePosition)
     {
