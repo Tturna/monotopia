@@ -6,6 +6,7 @@ public static class EntitySelector
 {
 	private static Dictionary<Vector2I, BaseUnit?> unitMap = new();
 	private static Dictionary<Vector2I, TileController> tileMap = new();
+    private static Dictionary<Vector2I, bool> realEstateTilesUsedMap = new();
 	private static Dictionary<string, HqController> hqIdMap = new();
 	private static Dictionary<string, EmpireController> empireIdMap = new();
 
@@ -60,6 +61,28 @@ public static class EntitySelector
         if (!unitMap.ContainsKey(tilePosition)) return false;
 
         unit = unitMap[tilePosition];
+
+        return true;
+    }
+
+    public static void SetRealEstateTile(Vector2I tilePosition, bool isUsedUp)
+    {
+        if (!realEstateTilesUsedMap.ContainsKey(tilePosition))
+        {
+            realEstateTilesUsedMap.Add(tilePosition, isUsedUp);
+            return;
+        }
+
+        realEstateTilesUsedMap[tilePosition] = isUsedUp;
+    }
+
+    public static bool TryGetRealEstateTile(Vector2I tilePosition, out bool isUsedUp)
+    {
+        isUsedUp = false;
+
+        if (!realEstateTilesUsedMap.ContainsKey(tilePosition)) return false;
+
+        isUsedUp = realEstateTilesUsedMap[tilePosition];
 
         return true;
     }

@@ -503,6 +503,12 @@ public partial class UIController : Node2D
                 button.Text = unitAction.ActionName;
                 actionButtonContainer.AddChild(button);
 
+                if (unitAction.isDisabled)
+                {
+                    button.Disabled = true;
+                    continue;
+                }
+
                 if (unitAction.IsSingleUse)
                 {
                     button.Pressed += () => {

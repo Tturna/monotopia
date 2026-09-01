@@ -208,9 +208,8 @@ public partial class TileGrid : Node2D
     [Rpc()]
     private void SyncRealEstateTile(Vector2I tilePosition)
     {
-        var openRealEstateTileNode = Instance.AddMapElement(tilePosition, Instance.OpenRealEstateTileScene);
-        var openRealEstateTile = (TileController)openRealEstateTileNode;
-        EntitySelector.SetTile(tilePosition, openRealEstateTile);
+        Instance.AddMapElement(tilePosition, Instance.OpenRealEstateTileScene);
+        EntitySelector.SetRealEstateTile(tilePosition, isUsedUp: false);
     }
 
     private void GenerateResidentialTiles()
@@ -236,9 +235,10 @@ public partial class TileGrid : Node2D
     {
         foreach (var tilePosition in openRealEstateTilePositions)
         {
-            var realEstateTileNode = Instance.AddMapElement(tilePosition, Instance.OpenRealEstateTileScene);
-            var realEstateTile = (TileController)realEstateTileNode;
-            EntitySelector.SetTile(tilePosition, realEstateTile);
+            // TODO: Consider if the open real estate tile node should be stored somewhere
+            // so it can be freed when necessary
+            Instance.AddMapElement(tilePosition, Instance.OpenRealEstateTileScene);
+            EntitySelector.SetRealEstateTile(tilePosition, isUsedUp: false);
             Rpc(MethodName.SyncRealEstateTile, tilePosition);
         }
     }
@@ -272,13 +272,16 @@ public partial class TileGrid : Node2D
         return AddSpecialTile<HqController>(tilePosition, Instance.HqScene);
     }
 
+    // Adding a store or a factory at this point assumes real estate tile validation is done
     public static StoreTileController AddStore(Vector2I tilePosition)
     {
+        EntitySelector.SetRealEstateTile(tilePosition, isUsedUp: true);
         return AddSpecialTile<StoreTileController>(tilePosition, Instance.StoreScene);
     }
 
     public static FactoryTileController AddFactory(Vector2I tilePosition)
     {
+        EntitySelector.SetRealEstateTile(tilePosition, isUsedUp: true);
         return AddSpecialTile<FactoryTileController>(tilePosition, Instance.FactoryScene);
     }
 
@@ -353,5 +356,18 @@ public partial class TileGrid : Node2D
         var fromId = astar.GetClosestPoint(fromTile);
         var toId = astar.GetClosestPoint(toTile);
         return astar.GetPointPath(fromId, toId);
+    }
+
+    public static bool CanBuildOnTile(Vector2I tilePosition)
+    {
+        if (EntitySelector.TryGetRealEstateTile(tilePosition, out var isUsedUp))
+        {
+            if (!isUsedUp)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -35,6 +35,11 @@ public partial class ExpansionTeamUnit : BaseUnit, IBuildable
             return;
         }
 
+        if (!TileGrid.CanBuildOnTile(TilePosition))
+        {
+            throw new InvalidOperationException("Tried to build store on illegal tile");
+        }
+
         var storeUid = Guid.NewGuid().ToString();
         OwnerEmpire.AddNewStoreToEmpire(TilePosition, storeUid);
         Rpc(MethodName.SyncSpawnStore, storeUid);
@@ -50,6 +55,11 @@ public partial class ExpansionTeamUnit : BaseUnit, IBuildable
         {
             RpcId(1, MethodName.RequestSpawnFactory);
             return;
+        }
+
+        if (!TileGrid.CanBuildOnTile(TilePosition))
+        {
+            throw new InvalidOperationException("Tried to build factory on illegal tile");
         }
 
         var factoryUid = Guid.NewGuid().ToString();
@@ -73,9 +83,11 @@ public partial class ExpansionTeamUnit : BaseUnit, IBuildable
 
     public override UnitAction[] GetUnitActions()
     {
+        var isDisabled = !TileGrid.CanBuildOnTile(TilePosition);
+
         return [
-            new (ActionName: "Build store", ActionCallback: RequestSpawnStore),
-            new (ActionName: "Build factory", ActionCallback: RequestSpawnFactory)
+            new (ActionName: "Build store", ActionCallback: RequestSpawnStore, isDisabled: isDisabled),
+            new (ActionName: "Build factory", ActionCallback: RequestSpawnFactory, isDisabled: isDisabled)
         ];
     }
 }
