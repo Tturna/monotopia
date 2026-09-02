@@ -200,100 +200,174 @@ public partial class EmpireController : Node2D
         }
 	}
 
-    internal void RegisterStore(StoreTileController store)
-    {
-        if (!stores.Contains(store))
-        {
-            stores.Add(store);
-        }
-    }
-
-    internal void UnregisterStore(StoreTileController store)
-    {
-        stores.Remove(store);
-    }
-
-    internal void RegisterFactory(FactoryTileController factory)
-    {
-        if (!factories.Contains(factory))
-        {
-            factories.Add(factory);
-        }
-    }
-
-    internal void UnregisterFactory(FactoryTileController factory)
-    {
-        factories.Remove(factory);
-    }
-
     public void AddNewStoreToEmpire(Vector2I tilePosition, string newStoreUid)
     {
         var storeController = TileGrid.AddStore(tilePosition);
         storeController.InitializeStore(tilePosition, this, newStoreUid);
-        RegisterStore(storeController);
-    }
-
-    public bool TryTransferBuilding(TileController target, EmpireController destination)
-    {
-        if (destination == this)
-        {
-            return false;
-        }
-
-        if (target is StoreTileController store)
-        {
-            if (store.OwnerEmpire != this)
-            {
-                return false;
-            }
-            foreach (var empire in EntitySelector.GetEmpiresDict().Values)
-            {
-                foreach (var factory in empire.GetAllFactories().ToArray())
-                {
-                    if (factory.SupplyTargetsAndCounts.TryGetValue(store, out var amount))
-                    {
-                        factory.WithdrawProducts(store, amount);
-                    }
-                }
-            }
-            if (hq?.SupplyTarget == store)
-            {
-                hq.WithdrawProducts();
-            }
-            UnregisterStore(store);
-            store.ResetForOwnershipTransfer();
-            destination.RegisterStore(store);
-            store.SetOwnerEmpire(destination);
-        }
-        else if (target is FactoryTileController factory)
-        {
-            if (factory.OwnerEmpire != this)
-            {
-                return false;
-            }
-            factory.ResetForOwnershipTransfer();
-            UnregisterFactory(factory);
-            destination.RegisterFactory(factory);
-            factory.SetOwnerEmpire(destination);
-        }
-        else
-        {
-            return false;
-        }
-
-        RecalculateProductGenerationRate();
-        destination.RecalculateProductGenerationRate();
-        RecalculateCustomersAndIncome();
-        destination.RecalculateCustomersAndIncome();
-        return true;
+        stores.Add(storeController);
     }
 
     public void AddNewFactoryToEmpire(Vector2I tilePosition, string newFactoryUid)
     {
         var factoryController = TileGrid.AddFactory(tilePosition);
         factoryController.InitializeFactory(tilePosition, this, newFactoryUid);
-        RegisterFactory(factoryController);
+        factories.Add(factoryController);
         RecalculateProductGenerationRate();
+    }
+
+    public void AddExistingStoreToEmpire(StoreTileController store)
+    {
+        stores.Add(store);
+    }
+
+    public void AddExistingFactoryToEmpire(FactoryTileController factory)
+    {
+        factories.Add(factory);
+    }
+
+    private void TransferBuildingToEmpire(BuildingTileController targetBuilding, EmpireController destinationEmpire)
+    {
+        if (destinationEmpire is null || destinationEmpire == this)
+        {
+            throw new InvalidOperationException("Wtf are you doing");
+        }
+
+        switch (targetBuilding)
+        {
+            case StoreTileController store:
+                {
+                    if (store.OwnerEmpire != this || !stores.Contains(store))
+                    {
+                        throw new InvalidOperationException("This should never happen");
+                    }
+
+                    foreach (var factory in GetAllFactories().ToArray())
+                    {
+                        if (factory.SupplyTargetsAndCounts.TryGetValue(store, out var amount))
+                        {
+                            factory.WithdrawProducts(store, amount);
+                        }
+                    }
+
+                    if (hq?.SupplyTarget == store)
+                    {
+                        hq.WithdrawProducts();
+                    }
+
+                    stores.Remove(store);
+                    store.ResetForOwnershipTransfer();
+                    destinationEmpire.AddExistingStoreToEmpire(store);
+                    store.SetOwnerEmpire(destinationEmpire);
+                    break;
+                }
+
+            case FactoryTileController factory:
+                {
+                    if (factory.OwnerEmpire != this || !factories.Contains(factory))
+                    {
+                        throw new InvalidOperationException("This should never happen");
+                    }
+
+                    factory.ResetForOwnershipTransfer();
+                    factories.Remove(factory);
+                    destinationEmpire.AddExistingFactoryToEmpire(factory);
+                    factory.SetOwnerEmpire(destinationEmpire);
+                    break;
+                }
+            default:
+                throw new ArgumentOutOfRangeException(nameof(targetBuilding));
+        }
+
+        RecalculateProductGenerationRate();
+        destinationEmpire.RecalculateProductGenerationRate();
+        RecalculateCustomersAndIncome();
+        destinationEmpire.RecalculateCustomersAndIncome();
+    }
+
+    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer)]
+    public void RequestBuildingMoraleDecrease(Vector2I tilePosition)
+    {
+        if (!Multiplayer.IsServer())
+        {
+            RpcId(1, MethodName.RequestBuildingMoraleDecrease, tilePosition);
+            return;
+        }
+
+        var requesterPeerId = Multiplayer.GetRemoteSenderId();
+
+        if (requesterPeerId == 0)
+        {
+            requesterPeerId = 1;
+        }
+
+        var requesterEmpire = EmpireController.GetPeerEmpire(requesterPeerId);
+
+        if (requesterEmpire != this)
+        {
+            throw new InvalidOperationException("Client requested action for unowned empire");
+        }
+
+        if (!EntitySelector.TryGetTile(tilePosition, out var target) || target is not BuildingTileController building)
+        {
+            throw new InvalidOperationException("What are you doing brooo");
+        }
+
+        DebugUtility.Print("Applying morale change");
+        building.ApplyEmployeeMoraleChange(-10);
+    }
+
+    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer)]
+    public void RequestTakeover(Vector2I tilePosition)
+    {
+        if (!Multiplayer.IsServer())
+        {
+            RpcId(1, MethodName.RequestTakeover, tilePosition);
+            return;
+        }
+
+        var requesterPeerId = Multiplayer.GetRemoteSenderId();
+
+        if (requesterPeerId == 0)
+        {
+            requesterPeerId = 1;
+        }
+
+        var destinationEmpire = EmpireController.GetPeerEmpire(requesterPeerId);
+
+        if (destinationEmpire != this)
+        {
+            throw new InvalidOperationException($"Peer {requesterPeerId} requested action for empire owned by {destinationEmpire.GetOwnerPeerId()}");
+        }
+
+        if (!EntitySelector.TryGetTile(tilePosition, out var target) ||
+            target is not BuildingTileController building ||
+            !building.IsEligibleForTakeover() ||
+            building.OwnerEmpire == destinationEmpire)
+        {
+            throw new InvalidOperationException("Wtf are you doing");
+        }
+
+        var sourceEmpire = building.OwnerEmpire;
+
+        sourceEmpire.TransferBuildingToEmpire(building, destinationEmpire);
+
+        Rpc(MethodName.SyncBuildingTransfer, tilePosition, sourceEmpire.EmpireUid, destinationEmpire.EmpireUid);
+    }
+
+    [Rpc()]
+    private void SyncBuildingTransfer(Vector2I tilePosition, string sourceUid, string destinationUid)
+    {
+        if (!EntitySelector.TryGetTile(tilePosition, out var target) ||
+            target is not BuildingTileController building ||
+            !EntitySelector.TryGetEmpire(sourceUid, out var sourceEmpire) ||
+            sourceEmpire is null ||
+            !EntitySelector.TryGetEmpire(destinationUid, out var destinationEmpire) ||
+            destinationEmpire is null)
+        {
+            throw new InvalidOperationException("This should never happen");
+        }
+
+        sourceEmpire.TransferBuildingToEmpire(building, destinationEmpire);
     }
 
     public void RecalculateProductGenerationRate()
@@ -597,11 +671,11 @@ public partial class EmpireController : Node2D
     {
         var empiresDict = EntitySelector.GetEmpiresDict();
 
-        foreach (var empire in empiresDict.Values)
+        foreach (var candidate in empiresDict.Values)
         {
-            if (empire.GetOwnerPeerId() == peerId)
+            if (candidate.GetOwnerPeerId() == peerId)
             {
-                return empire;
+                return candidate;
             }
         }
 

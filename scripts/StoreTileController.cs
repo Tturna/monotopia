@@ -1,10 +1,9 @@
 using System;
 using Godot;
 
-public partial class StoreTileController : TileController
+public partial class StoreTileController : BuildingTileController
 {
     public string StoreUid { get; private set; }
-    public EmpireController OwnerEmpire { get; private set; } = null!;
     public int AvailableServiceCapacity { get; private set; }
     public int MaxSupplyCapacity { get; private set; }
     public int SuppliesCount { get; private set; }
@@ -12,41 +11,23 @@ public partial class StoreTileController : TileController
 
     public const int BaseMaxSupplyCapacity = 2;
     public const int BaseCoinRefundOnSale = 3;
-    public const int BaseEmployeeMorale = 100;
-    public const int TakeoverMoraleThreshold = 25;
-    public int EmployeeMorale { get; private set; } = BaseEmployeeMorale;
+
+    public override bool CanReceiveEmployeeMoraleChanges()
+    {
+        return true;
+    }
+
+    public override bool IsEligibleForTakeover()
+    {
+        return EmployeeMorale <= TakeoverMoraleThreshold;
+    }
 
     public void InitializeStore(Vector2I tilePosition, EmpireController ownerEmpire, string storeUid)
     {
-        OwnerEmpire = ownerEmpire;
-        TilePosition = tilePosition;
+        InitializeBuilding(tilePosition, ownerEmpire);
         StoreUid = storeUid;
         MaxSupplyCapacity = BaseMaxSupplyCapacity;
         IsUpgraded = false;
-        EmployeeMorale = BaseEmployeeMorale;
-    }
-
-    public int ApplyEmployeeMoraleChange(int amount)
-    {
-        if (!Multiplayer.IsServer())
-        {
-            throw new InvalidOperationException("Tried to change store morale from client");
-        }
-
-        EmployeeMorale = Math.Clamp(EmployeeMorale + amount, 0, 100);
-        return EmployeeMorale;
-    }
-
-    public void SetEmployeeMoraleSync(int value)
-    {
-        EmployeeMorale = Math.Clamp(value, 0, 100);
-    }
-
-    public bool IsWeakEnoughForTakeover() => EmployeeMorale <= TakeoverMoraleThreshold;
-
-    internal void SetOwnerEmpire(EmpireController empire)
-    {
-        OwnerEmpire = empire;
     }
 
     internal void ResetForOwnershipTransfer()

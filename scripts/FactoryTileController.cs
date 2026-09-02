@@ -4,10 +4,9 @@ using System.Linq;
 using Godot;
 
 #nullable enable
-public partial class FactoryTileController : TileController
+public partial class FactoryTileController : BuildingTileController
 {
     public string FactoryUid { get; private set; } = null!;
-    public EmpireController OwnerEmpire { get; private set; } = null!;
     public bool IsUpgraded { get; private set; }
     public int ProductGenerationRate { get; private set; } = BaseProductGenerationRate;
     public int ProductsSuppliedCount { get; private set; }
@@ -16,9 +15,16 @@ public partial class FactoryTileController : TileController
     public const int BaseProductGenerationRate = 3;
     public const int UpgradedProductGenerationRate = 4;
     public const int BaseCoinRefundOnSale = 2;
-    public const int BaseEmployeeMorale = 100;
-    public const int TakeoverMoraleThreshold = 25;
-    public int EmployeeMorale { get; private set; } = BaseEmployeeMorale;
+
+    public override bool CanReceiveEmployeeMoraleChanges()
+    {
+        return true;
+    }
+
+    public override bool IsEligibleForTakeover()
+    {
+        return EmployeeMorale <= TakeoverMoraleThreshold;
+    }
 
     public bool TryUpgrade()
     {
@@ -39,37 +45,12 @@ public partial class FactoryTileController : TileController
         ProductGenerationRate = UpgradedProductGenerationRate;
     }
 
-    public void InitializeFactory(Vector2I tilePosition, EmpireController ownerEmpire, string factorfactory)
+    public void InitializeFactory(Vector2I tilePosition, EmpireController ownerEmpire, string factoryUid)
     {
-        TilePosition = tilePosition;
-        FactoryUid = factorfactory;
-        OwnerEmpire = ownerEmpire;
+        InitializeBuilding(tilePosition, ownerEmpire);
+        FactoryUid = factoryUid;
         IsUpgraded = false;
         ProductGenerationRate = BaseProductGenerationRate;
-        EmployeeMorale = BaseEmployeeMorale;
-    }
-
-    public int ApplyEmployeeMoraleChange(int amount)
-    {
-        if (!Multiplayer.IsServer())
-        {
-            throw new InvalidOperationException("Tried to change factory morale from client");
-        }
-
-        EmployeeMorale = Math.Clamp(EmployeeMorale + amount, 0, 100);
-        return EmployeeMorale;
-    }
-
-    public void SetEmployeeMoraleSync(int value)
-    {
-        EmployeeMorale = Math.Clamp(value, 0, 100);
-    }
-
-    public bool IsWeakEnoughForTakeover() => EmployeeMorale <= TakeoverMoraleThreshold;
-
-    internal void SetOwnerEmpire(EmpireController empire)
-    {
-        OwnerEmpire = empire;
     }
 
     internal void ResetForOwnershipTransfer()

@@ -2,11 +2,10 @@ using System;
 using Godot;
 
 #nullable enable
-public partial class HqController : TileController
+public partial class HqController : BuildingTileController
 {
     public string HqUid { get; private set; } = null!;
     public Vector2I HqTilePosition { get; private set; }
-    public EmpireController OwnerEmpire { get; private set; } = null!;
 
     public readonly int CoinsGenerated = 2;
     public readonly int BaseProductsGenerated = 1;
@@ -15,14 +14,9 @@ public partial class HqController : TileController
 
     public void InitializeHq(Vector2I tilePosition, EmpireController ownerEmpire, string newHqUid)
     {
+        InitializeBuilding(tilePosition, ownerEmpire);
         HqUid = newHqUid;
-        OwnerEmpire = ownerEmpire;
         HqTilePosition = tilePosition;
-    }
-
-    public void SetOwnerEmpire(EmpireController newOwner)
-    {
-        OwnerEmpire = newOwner;
     }
 
     public void ServeProducts(StoreTileController targetStore, int amount)

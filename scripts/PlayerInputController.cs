@@ -39,7 +39,6 @@ public partial class PlayerInputController : Node2D
         {
             if (keyEvent.Keycode == Key.Y)
             {
-                DebugUtility.Print("Requesting debug store spawn");
                 RequestSpawnStore();
             }
             else if (keyEvent.Keycode == Key.U)
@@ -56,11 +55,12 @@ public partial class PlayerInputController : Node2D
             }
             else if (keyEvent.Keycode == Key.R)
             {
-                RequestMoraleDecrease(GetMouseTilePosition());
+                DebugUtility.Print("Requesting debug morale decrease");
+                playerEmpire.RequestBuildingMoraleDecrease(GetMouseTilePosition());
             }
             else if (keyEvent.Keycode == Key.T)
             {
-                RequestTakeover(GetMouseTilePosition());
+                playerEmpire.RequestTakeover(GetMouseTilePosition());
             }
         }
 	}
@@ -178,6 +178,7 @@ public partial class PlayerInputController : Node2D
         }
     }
 
+    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
     private void RequestSpawnStore()
     {
         if (!Multiplayer.IsServer())
@@ -196,6 +197,7 @@ public partial class PlayerInputController : Node2D
         influenceSystem.RequestAddAreaOfInfluence(mouseTilePosition, influenceAmount: 4, radius: 3);
     }
 
+    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
     private void RequestSpawnFactory()
     {
         if (!Multiplayer.IsServer())
@@ -224,86 +226,6 @@ public partial class PlayerInputController : Node2D
         if (!EntitySelector.TryGetEmpire(empireUid, out var empire)) return;
         empire.AddNewFactoryToEmpire(tilePosition, factoryUid);
     }
-    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer)]
-    private void RequestMoraleDecrease(Vector2I tilePosition)
-    {
-        if (!Multiplayer.IsServer())
-        {
-            RpcId(1, MethodName.RequestMoraleDecrease, tilePosition);
-            return;
-        }
-
-        if (!EntitySelector.TryGetTile(tilePosition, out var target)) return;
-        var morale = target switch
-        {
-            StoreTileController store => store.ApplyEmployeeMoraleChange(-10),
-            FactoryTileController factory => factory.ApplyEmployeeMoraleChange(-10),
-            _ => -1
-        };
-        if (morale < 0) return;
-        Rpc(MethodName.SyncEmployeeMorale, tilePosition, target is FactoryTileController, morale);
-    }
-
-    [Rpc()]
-    private void SyncEmployeeMorale(Vector2I tilePosition, bool isFactory, int morale)
-    {
-        if (!EntitySelector.TryGetTile(tilePosition, out var target)) return;
-        if (isFactory && target is FactoryTileController factory)
-        {
-            factory.SetEmployeeMoraleSync(morale);
-        }
-        else if (!isFactory && target is StoreTileController store)
-        {
-            store.SetEmployeeMoraleSync(morale);
-        }
-    }
-
-    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer)]
-    private void RequestTakeover(Vector2I tilePosition)
-    {
-        if (!Multiplayer.IsServer())
-        {
-            RpcId(1, MethodName.RequestTakeover, tilePosition);
-            return;
-        }
-
-        if (!EntitySelector.TryGetTile(tilePosition, out var target)) return;
-        var canTakeOver = target switch
-        {
-            StoreTileController store => store.IsWeakEnoughForTakeover(),
-            FactoryTileController factory => factory.IsWeakEnoughForTakeover(),
-            _ => false
-        };
-        if (!canTakeOver) return;
-
-        var requesterPeerId = Multiplayer.GetRemoteSenderId();
-        if (requesterPeerId == 0) requesterPeerId = Multiplayer.GetUniqueId();
-        var destination = EmpireController.GetPeerEmpire(requesterPeerId);
-        var source = target switch
-        {
-            StoreTileController store => store.OwnerEmpire,
-            FactoryTileController factory => factory.OwnerEmpire,
-            _ => null
-        };
-        if (source is null || source == destination || !source.TryTransferBuilding(target, destination)) return;
-        Rpc(MethodName.SyncBuildingTransfer, tilePosition, target is FactoryTileController, source.EmpireUid, destination.EmpireUid);
-    }
-
-    [Rpc()]
-    private void SyncBuildingTransfer(Vector2I tilePosition, bool isFactory, string sourceUid, string destinationUid)
-    {
-        if (!EntitySelector.TryGetTile(tilePosition, out var target) ||
-            !EntitySelector.TryGetEmpire(sourceUid, out var source) ||
-            !EntitySelector.TryGetEmpire(destinationUid, out var destination))
-        {
-            return;
-        }
-        if ((isFactory && target is FactoryTileController) || (!isFactory && target is StoreTileController))
-        {
-            source.TryTransferBuilding(target, destination);
-        }
-    }
-
 #endregion DEBUG
 
     private void HandleMouseOneClick()

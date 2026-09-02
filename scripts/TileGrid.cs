@@ -176,7 +176,7 @@ public partial class TileGrid : Node2D
             throw new ArgumentException();
         }
 
-        AddChild(mapElementInstance);
+        AddChild(mapElementInstance, forceReadableName: true);
 
         return (TileController)mapElementInstance;
     }
