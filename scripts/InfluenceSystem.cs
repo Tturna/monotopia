@@ -15,28 +15,263 @@ public partial class InfluenceSystem : Node
 
     private InfluencePolygonBuilder polygonBuilder = null!;
 
-    // temp
-    private PlayerInputController inputController = null!;
-
     public override void _Ready()
     {
-        inputController = GodotUtilities.FindNodeOfType<PlayerInputController>(GetTree().Root);
         polygonBuilder = GodotUtilities.FindNodeOfType<InfluencePolygonBuilder>(GetTree().Root);
     }
 
-    public override void _Input(InputEvent inputEvent)
+    public void AddAreaOfInfluenceForPeer(long peerId, Vector2I centerTilePosition, int influenceAmount, int radius = 1)
     {
-        if (inputEvent is not InputEventMouseButton mouseButtonEvent) return;
-        if (mouseButtonEvent.ButtonIndex != MouseButton.Left) return;
-        if (!mouseButtonEvent.IsPressed()) return;
+        if (!Multiplayer.IsServer())
+        {
+            throw new InvalidOperationException("Tried to modify area of influence from a client.");
+        }
 
-        var mouseTilePosition = inputController.GetMouseTilePosition();
+        if (influenceAmount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(influenceAmount), "Influence amount must be greater than zero.");
+        }
 
-        if (!tileInfluences.ContainsKey(mouseTilePosition)) return;
+        if (radius < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(radius), "Influence radius cannot be negative.");
+        }
+
+        ApplyAreaOfInfluenceChange(peerId, centerTilePosition, influenceAmount, radius);
+    }
+
+    public void RemoveAreaOfInfluenceFromPeer(long peerId, Vector2I centerTilePosition, int influenceAmount, int radius = 1)
+    {
+        if (!Multiplayer.IsServer())
+        {
+            throw new InvalidOperationException("Tried to modify area of influence from a client.");
+        }
+
+        if (influenceAmount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(influenceAmount), "Influence amount must be greater than zero.");
+        }
+
+        if (radius < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(radius), "Influence radius cannot be negative.");
+        }
+
+        ApplyAreaOfInfluenceChange(peerId, centerTilePosition, -influenceAmount, radius);
+    }
+
+    private void ApplyAreaOfInfluenceChange(long peerId, Vector2I centerTilePosition, int signedInfluenceAmount, int radius)
+    {
+        var affectedTiles = new List<(Vector2I TilePosition, int Delta)>();
+
+        for (var yOffset = -radius; yOffset <= radius; yOffset++)
+        {
+            for (var xOffset = -radius; xOffset <= radius; xOffset++)
+            {
+                var tilePosition = centerTilePosition + new Vector2I(xOffset, yOffset);
+
+                if (!TileGrid.IsTileInBounds(tilePosition)) continue;
+
+                var distanceFromCenter = Math.Max(Math.Abs(xOffset), Math.Abs(yOffset));
+                var influenceFalloffMultiplier = 1f / (1f + distanceFromCenter);
+                var influenceDelta = (int)(Math.Abs(signedInfluenceAmount) * influenceFalloffMultiplier);
+
+                if (influenceDelta == 0) continue;
+
+                var signedDelta = Math.Sign(signedInfluenceAmount) * influenceDelta;
+                affectedTiles.Add((tilePosition, signedDelta));
+
+                if (signedDelta >= 0) continue;
+
+                if (!tileInfluences.TryGetValue(tilePosition, out var playerInfluences) ||
+                    !playerInfluences.TryGetValue(peerId, out var currentInfluence) ||
+                    currentInfluence < influenceDelta)
+                {
+                    // Should never happen
+                    throw new InvalidOperationException($"Peer {peerId} does not have enough influence to remove from tile {tilePosition}.");
+                }
+            }
+        }
+
+        EnsurePeerTopInfluenceTiles(peerId);
+        var peersWhosePolygonsNeedUpdating = new HashSet<long>();
+
+        foreach (var (tilePosition, delta) in affectedTiles)
+        {
+            if (!tileInfluences.TryGetValue(tilePosition, out var playerInfluences))
+            {
+                playerInfluences = new();
+                tileInfluences.Add(tilePosition, playerInfluences);
+            }
+
+            int currentInfluence;
+
+            if (playerInfluences.TryGetValue(peerId, out var existingInfluence))
+            {
+                currentInfluence = existingInfluence;
+            }
+            else
+            {
+                currentInfluence = 0;
+            }
+
+            var newInfluence = currentInfluence + delta;
+
+            if (newInfluence < 0)
+            {
+                // Should never happen
+                throw new InvalidOperationException($"Peer {peerId} influence became negative on tile {tilePosition}.");
+            }
+
+            if (newInfluence == 0)
+            {
+                playerInfluences.Remove(peerId);
+            }
+            else
+            {
+                playerInfluences[peerId] = newInfluence;
+            }
+
+            var newTopInfluencer = RecalculateTopInfluencer(
+                tilePosition,
+                preferredPeerId: peerId,
+                out var oldTopInfluencer);
+
+            UpdateTopInfluenceTileSets(
+                tilePosition,
+                oldTopInfluencer,
+                newTopInfluencer,
+                peersWhosePolygonsNeedUpdating);
+
+            Rpc(
+                MethodName.SyncTileInfluenceForPeer,
+                peerId,
+                tilePosition,
+                newInfluence,
+                newTopInfluencer);
+        }
+
+        SyncInfluencePolygons(peersWhosePolygonsNeedUpdating);
+    }
+
+    private long RecalculateTopInfluencer(Vector2I tilePosition, long preferredPeerId, out long oldTopInfluencer)
+    {
+        if (topTileInfluencers.TryGetValue(tilePosition, out var existingTopInfluencer))
+        {
+            oldTopInfluencer = existingTopInfluencer;
+        }
+        else
+        {
+            oldTopInfluencer = 0;
+        }
+
+        if (!tileInfluences.TryGetValue(tilePosition, out var playerInfluences))
+        {
+            topTileInfluencers[tilePosition] = 0;
+            return 0;
+        }
+
+        var highestInfluence = 0;
+        var peersSharingHighestInfluence = new List<long>();
+
+        foreach (var (peerId, influence) in playerInfluences)
+        {
+            if (influence > highestInfluence)
+            {
+                highestInfluence = influence;
+                peersSharingHighestInfluence.Clear();
+                peersSharingHighestInfluence.Add(peerId);
+            }
+            else if (influence == highestInfluence && influence > 0)
+            {
+                peersSharingHighestInfluence.Add(peerId);
+            }
+        }
+
+        long topInfluencer = 0;
+
+        if (peersSharingHighestInfluence.Count > 0)
+        {
+            if (peersSharingHighestInfluence.Contains(preferredPeerId))
+            {
+                var randomPeerIndex = Random.Shared.Next(0, peersSharingHighestInfluence.Count);
+                topInfluencer = peersSharingHighestInfluence[randomPeerIndex];
+            }
+            else if (oldTopInfluencer > 0 && peersSharingHighestInfluence.Contains(oldTopInfluencer))
+            {
+                topInfluencer = oldTopInfluencer;
+            }
+            else
+            {
+                topInfluencer = peersSharingHighestInfluence[0];
+            }
+        }
+
+        topTileInfluencers[tilePosition] = topInfluencer;
+        return topInfluencer;
+    }
+
+    private void UpdateTopInfluenceTileSets(
+        Vector2I tilePosition,
+        long oldTopInfluencer,
+        long newTopInfluencer,
+        HashSet<long> peersWhosePolygonsNeedUpdating)
+    {
+        if (oldTopInfluencer == newTopInfluencer) return;
+
+        if (oldTopInfluencer > 0 && peerTopInfluenceTiles.TryGetValue(oldTopInfluencer, out var oldTopTiles))
+        {
+            oldTopTiles.Remove(tilePosition);
+            peersWhosePolygonsNeedUpdating.Add(oldTopInfluencer);
+        }
+
+        if (newTopInfluencer <= 0) return;
+
+        EnsurePeerTopInfluenceTiles(newTopInfluencer);
+        peerTopInfluenceTiles[newTopInfluencer].Add(tilePosition);
+        peersWhosePolygonsNeedUpdating.Add(newTopInfluencer);
+    }
+
+    private void SyncInfluencePolygons(HashSet<long> peersWhosePolygonsNeedUpdating)
+    {
+        foreach (var peerId in peersWhosePolygonsNeedUpdating)
+        {
+            if (!peerTopInfluenceTiles.TryGetValue(peerId, out var topInfluenceTiles))
+            {
+                topInfluenceTiles = EnsurePeerTopInfluenceTiles(peerId);
+            }
+
+            var empire = EmpireController.GetPeerEmpire(peerId);
+            var empireColor = empire.EmpirePrimaryColor;
+            empireColor.A = 0.65f;
+            var influenceTiles = new Vector2[topInfluenceTiles.Count];
+            var i = 0;
+
+            foreach (var topInfluenceTile in topInfluenceTiles)
+            {
+                influenceTiles[i++] = (Vector2)topInfluenceTile;
+            }
+
+            polygonBuilder.SyncPeerInfluenceTiles(peerId, influenceTiles, empireColor);
+        }
+    }
+
+    private HashSet<Vector2I> EnsurePeerTopInfluenceTiles(long peerId)
+    {
+        if (!peerTopInfluenceTiles.ContainsKey(peerId))
+        {
+            peerTopInfluenceTiles.Add(peerId, new());
+        }
+
+        return peerTopInfluenceTiles[peerId];
     }
 
     [Rpc()]
-    private void SyncTileInfluenceForPeer(long targetPeerId, Vector2I tilePosition, int targetPeerInfluence, long topInfluencerId)
+    private void SyncTileInfluenceForPeer(
+        long targetPeerId,
+        Vector2I tilePosition,
+        int targetPeerInfluence,
+        long topInfluencerId)
     {
         if (!tileInfluences.ContainsKey(tilePosition))
         {
@@ -45,191 +280,42 @@ public partial class InfluenceSystem : Node
 
         var playerInfluencesDict = tileInfluences[tilePosition];
 
-        if (!playerInfluencesDict.ContainsKey(targetPeerId))
+        if (targetPeerInfluence <= 0)
         {
-            playerInfluencesDict.Add(targetPeerId, targetPeerInfluence);
+            playerInfluencesDict.Remove(targetPeerId);
         }
         else
         {
             playerInfluencesDict[targetPeerId] = targetPeerInfluence;
         }
 
-        if (!topTileInfluencers.ContainsKey(tilePosition))
+        long oldTopInfluencer;
+
+        if (topTileInfluencers.TryGetValue(tilePosition, out var existingTopInfluencer))
         {
-            topTileInfluencers.Add(tilePosition, topInfluencerId);
+            oldTopInfluencer = existingTopInfluencer;
         }
         else
         {
-            topTileInfluencers[tilePosition] = topInfluencerId;
+            oldTopInfluencer = 0;
         }
 
-        if (!peerTopInfluenceTiles.ContainsKey(topInfluencerId))
+        if (oldTopInfluencer != topInfluencerId && oldTopInfluencer > 0 &&
+            peerTopInfluenceTiles.TryGetValue(oldTopInfluencer, out var oldTopTiles))
         {
-            peerTopInfluenceTiles.Add(topInfluencerId, new());
+            oldTopTiles.Remove(tilePosition);
         }
 
-        peerTopInfluenceTiles[topInfluencerId].Add(tilePosition);
-    }
+        topTileInfluencers[tilePosition] = topInfluencerId;
 
-    [Rpc(CallLocal = true)]
-    private void SyncRecalculateCustomers(string empireUid)
-    {
-        if (!EntitySelector.TryGetEmpire(empireUid, out var empire) || empire is null)
+        if (topInfluencerId > 0)
         {
-            throw new InvalidOperationException($"No empire with uid {empireUid}");
-        }
-
-        empire.RecalculateCustomersAndIncome();
-    }
-
-    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
-    public void RequestAddAreaOfInfluence(Vector2I centerTilePosition, int influenceAmount, int radius = 1)
-    {
-        if (!Multiplayer.IsServer())
-        {
-            RpcId(1, MethodName.RequestAddAreaOfInfluence, centerTilePosition, influenceAmount, radius);
-            return;
-        }
-
-        var requesterPeedId = Multiplayer.GetRemoteSenderId();
-
-        // Server doesn't RPC so remote ID is 0
-        if (requesterPeedId == 0)
-        {
-            requesterPeedId = 1;
-        }
-
-        HashSet<long> peersWhosePolygonsNeedUpdating = new();
-
-        for (var yOffset = -radius; yOffset <= radius; yOffset++)
-        {
-            for (var xOffset = -radius; xOffset <= radius; xOffset++)
-            {
-                var tilePos = centerTilePosition + new Vector2I(xOffset, yOffset);
-
-                if (!TileGrid.IsTileInBounds(tilePos)) continue;
-
-                if (!tileInfluences.ContainsKey(tilePos))
-                {
-                    tileInfluences.Add(tilePos, new());
-                }
-
-                var playerInfluencesDict = tileInfluences[tilePos];
-
-                if (!playerInfluencesDict.ContainsKey(requesterPeedId))
-                {
-                    playerInfluencesDict.Add(requesterPeedId, 0);
-                }
-
-                var distanceFromCenter = Math.Max(Math.Abs(xOffset), Math.Abs(yOffset));
-                var influenceFalloffMultiplier = 1f / (1f + distanceFromCenter);
-                var influenceGain = influenceAmount * influenceFalloffMultiplier;
-                playerInfluencesDict[requesterPeedId] += (int)influenceGain;
-
-                List<long> peersSharingHighestInfluence = new();
-                var highestInfluence = 0;
-
-                foreach (var (peerId, influence) in playerInfluencesDict)
-                {
-                    if (influence > highestInfluence)
-                    {
-                        highestInfluence = influence;
-                        peersSharingHighestInfluence.Clear();
-                        peersSharingHighestInfluence.Add(peerId);
-                    }
-                    else if (influence == highestInfluence)
-                    {
-                        peersSharingHighestInfluence.Add(peerId);
-                    }
-                }
-
-                long topInfluencer = 0;
-
-                // Only randomize real owner when the it's relevant for the requester.
-                // Otherwise the ambiguity between players can resolve differently
-                // when another party changes their own influence over this tile even if
-                // the influence wouldn't be significant.
-                if (peersSharingHighestInfluence.Contains(requesterPeedId))
-                {
-                    var randomPeerIndex = Random.Shared.Next(0, peersSharingHighestInfluence.Count);
-                    topInfluencer = peersSharingHighestInfluence[randomPeerIndex];
-                }
-
-                long oldTopInfluencer = 0;
-
-                if (!topTileInfluencers.ContainsKey(tilePos))
-                {
-                    topTileInfluencers.Add(tilePos, 0);
-                }
-                else
-                {
-                    oldTopInfluencer = topTileInfluencers[tilePos];
-
-                    if (topInfluencer == 0)
-                    {
-                        topInfluencer = oldTopInfluencer;
-                    }
-                }
-
-                topTileInfluencers[tilePos] = topInfluencer;
-
-                var oldTopIsNewTop = oldTopInfluencer == topInfluencer;
-
-                if (oldTopInfluencer > 0 && !oldTopIsNewTop)
-                {
-                    peerTopInfluenceTiles[oldTopInfluencer].Remove(tilePos);
-                    peersWhosePolygonsNeedUpdating.Add(oldTopInfluencer);
-                }
-
-                if (!peerTopInfluenceTiles.ContainsKey(topInfluencer))
-                {
-                    peerTopInfluenceTiles.Add(topInfluencer, new());
-                }
-
-                if (!peerTopInfluenceTiles[topInfluencer].Contains(tilePos))
-                {
-                    peerTopInfluenceTiles[topInfluencer].Add(tilePos);
-                    peersWhosePolygonsNeedUpdating.Add(topInfluencer);
-                }
-
-                // TODO: Consider whether it would be better to RPC all updated tiles at once instead
-                Rpc(MethodName.SyncTileInfluenceForPeer,
-                    requesterPeedId,                        // targetPeerId
-                    tilePos,                                // tilePosition
-                    playerInfluencesDict[requesterPeedId],  // targetPeerInfluence
-                    topInfluencer                           // topInfluencerId
-                );
-            }
-        }
-
-        foreach (var peerId in peersWhosePolygonsNeedUpdating)
-        {
-            var empire = EmpireController.GetPeerEmpire(peerId);
-            var empireColor = empire.EmpirePrimaryColor;
-            empireColor.A = 0.65f;
-            var influenceTiles = new Vector2[peerTopInfluenceTiles[peerId].Count];
-            var i = 0;
-
-            foreach (var topInfluenceTile in peerTopInfluenceTiles[peerId])
-            {
-                influenceTiles[i++] = (Vector2)topInfluenceTile;
-            }
-
-            polygonBuilder.SyncPeerInfluenceTiles(peerId, influenceTiles, empireColor);
-
-            empire.RecalculateCustomersAndIncome();
-            RpcId(empire.GetOwnerPeerId(), MethodName.SyncRecalculateCustomers, empire.EmpireUid);
+            EnsurePeerTopInfluenceTiles(topInfluencerId).Add(tilePosition);
         }
     }
 
     public HashSet<Vector2I> GetPeerTopInfluenceTiles(long peerId)
     {
-        if (!peerTopInfluenceTiles.ContainsKey(peerId))
-        {
-            GD.PushWarning($"{Multiplayer.GetUniqueId()} says: Peer {peerId} doesn't have top influence tiles");
-            return new();
-        }
-
-        return peerTopInfluenceTiles[peerId];
+        return EnsurePeerTopInfluenceTiles(peerId);
     }
 }

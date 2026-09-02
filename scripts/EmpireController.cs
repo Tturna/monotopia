@@ -280,8 +280,6 @@ public partial class EmpireController : Node2D
 
         RecalculateProductGenerationRate();
         destinationEmpire.RecalculateProductGenerationRate();
-        RecalculateCustomersAndIncome();
-        destinationEmpire.RecalculateCustomersAndIncome();
     }
 
     /// <summary>
@@ -320,7 +318,24 @@ public partial class EmpireController : Node2D
         }
 
         var sourceEmpire = building.OwnerEmpire;
+
+        if (building is StoreTileController store)
+        {
+            influenceSystem.RemoveAreaOfInfluenceFromPeer(
+                sourceEmpire.GetOwnerPeerId(),
+                store.TilePosition,
+                StoreTileController.BaseInfluenceAmount,
+                StoreTileController.InfluenceRadius);
+            influenceSystem.AddAreaOfInfluenceForPeer(
+                destinationEmpire.GetOwnerPeerId(),
+                store.TilePosition,
+                StoreTileController.BaseInfluenceAmount,
+                StoreTileController.InfluenceRadius);
+        }
+
         sourceEmpire.TransferBuildingToEmpire(building, destinationEmpire);
+        sourceEmpire.RecalculateCustomersAndIncome();
+        destinationEmpire.RecalculateCustomersAndIncome();
 
         Rpc(MethodName.SyncBuildingTransfer, buildingTilePosition, sourceEmpire.EmpireUid, destinationEmpire.EmpireUid);
     }
@@ -339,6 +354,8 @@ public partial class EmpireController : Node2D
         }
 
         sourceEmpire.TransferBuildingToEmpire(building, destinationEmpire);
+        sourceEmpire.RecalculateCustomersAndIncome();
+        destinationEmpire.RecalculateCustomersAndIncome();
     }
 
     public void RecalculateProductGenerationRate()

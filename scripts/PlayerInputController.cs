@@ -62,7 +62,7 @@ public partial class PlayerInputController : Node2D
             }
             else if (keyEvent.Keycode == Key.T)
             {
-                playerEmpire.RequestTakeover(GetMouseTilePosition());
+                playerEmpire.RequestBuildingTakeover(GetMouseTilePosition());
             }
         }
 	}
@@ -190,13 +190,25 @@ public partial class PlayerInputController : Node2D
         }
 
         var mouseTilePosition = GetMouseTilePosition();
-        var playerEmpire = EmpireController.GetPeerEmpire(Multiplayer.GetUniqueId());
+        var requesterPeerId = Multiplayer.GetRemoteSenderId();
+
+        if (requesterPeerId == 0)
+        {
+            requesterPeerId = 1;
+        }
+
+        var playerEmpire = EmpireController.GetPeerEmpire(requesterPeerId);
         var storeUid = Guid.NewGuid().ToString();
         playerEmpire.AddNewStoreToEmpire(mouseTilePosition, storeUid);
-        Rpc(MethodName.SyncSpawnStore, storeUid, playerEmpire.EmpireUid, mouseTilePosition);
 
         var influenceSystem = GodotUtilities.FindNodeOfType<InfluenceSystem>(GetTree().Root);
-        influenceSystem.RequestAddAreaOfInfluence(mouseTilePosition, influenceAmount: 4, radius: 3);
+        influenceSystem.AddAreaOfInfluenceForPeer(
+            playerEmpire.GetOwnerPeerId(),
+            mouseTilePosition,
+            StoreTileController.BaseInfluenceAmount,
+            StoreTileController.InfluenceRadius);
+        playerEmpire.RecalculateCustomersAndIncome();
+        Rpc(MethodName.SyncSpawnStore, storeUid, playerEmpire.EmpireUid, mouseTilePosition);
     }
 
     [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
@@ -220,6 +232,7 @@ public partial class PlayerInputController : Node2D
     {
         if (!EntitySelector.TryGetEmpire(empireUid, out var empire)) return;
         empire.AddNewStoreToEmpire(tilePosition, storeUid);
+        empire.RecalculateCustomersAndIncome();
     }
 
     [Rpc()]

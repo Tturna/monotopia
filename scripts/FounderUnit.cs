@@ -46,15 +46,21 @@ public partial class FounderUnit : BaseUnit
 
         var hqUid = Guid.NewGuid().ToString();
         OwnerEmpire.AddHqToEmpire(TilePosition, hqUid);
-        Rpc(MethodName.SyncSpawnHQ, hqUid);
 
-        influenceSystem.RequestAddAreaOfInfluence(TilePosition, influenceAmount: 4, radius: 2);
+        influenceSystem.AddAreaOfInfluenceForPeer(
+            OwnerEmpire.GetOwnerPeerId(),
+            TilePosition,
+            influenceAmount: 4,
+            radius: 2);
+        OwnerEmpire.RecalculateCustomersAndIncome();
+        Rpc(MethodName.SyncSpawnHQ, hqUid);
     }
 
     [Rpc()]
     private void SyncSpawnHQ(string hqUid)
     {
         OwnerEmpire.AddHqToEmpire(TilePosition, hqUid);
+        OwnerEmpire.RecalculateCustomersAndIncome();
     }
 
     public override UnitAction[] GetUnitActions()

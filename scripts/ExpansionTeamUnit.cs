@@ -42,9 +42,14 @@ public partial class ExpansionTeamUnit : BaseUnit, IBuildable
 
         var storeUid = Guid.NewGuid().ToString();
         OwnerEmpire.AddNewStoreToEmpire(TilePosition, storeUid);
-        Rpc(MethodName.SyncSpawnStore, storeUid);
 
-        influenceSystem.RequestAddAreaOfInfluence(TilePosition, influenceAmount: 4, radius: 3);
+        influenceSystem.AddAreaOfInfluenceForPeer(
+            OwnerEmpire.GetOwnerPeerId(),
+            TilePosition,
+            StoreTileController.BaseInfluenceAmount,
+            StoreTileController.InfluenceRadius);
+        OwnerEmpire.RecalculateCustomersAndIncome();
+        Rpc(MethodName.SyncSpawnStore, storeUid);
         RequestDeath();
     }
 
@@ -73,6 +78,7 @@ public partial class ExpansionTeamUnit : BaseUnit, IBuildable
     private void SyncSpawnStore(string storeUid)
     {
         OwnerEmpire.AddNewStoreToEmpire(TilePosition, storeUid);
+        OwnerEmpire.RecalculateCustomersAndIncome();
     }
 
     [Rpc()]

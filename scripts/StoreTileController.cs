@@ -11,6 +11,8 @@ public partial class StoreTileController : BuildingTileController
 
     public const int BaseMaxSupplyCapacity = 2;
     public const int BaseCoinRefundOnSale = 3;
+    public const int BaseInfluenceAmount = 4;
+    public const int InfluenceRadius = 3;
 
     public override bool CanReceiveEmployeeMoraleChanges()
     {
