@@ -284,44 +284,16 @@ public partial class EmpireController : Node2D
         destinationEmpire.RecalculateCustomersAndIncome();
     }
 
+    /// <summary>
+    /// Tries to take the building at given tile position and transfer
+    /// it to this empire.
+    /// </summary>
     [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer)]
-    public void RequestBuildingMoraleDecrease(Vector2I tilePosition)
+    public void RequestBuildingTakeover(Vector2I buildingTilePosition)
     {
         if (!Multiplayer.IsServer())
         {
-            RpcId(1, MethodName.RequestBuildingMoraleDecrease, tilePosition);
-            return;
-        }
-
-        var requesterPeerId = Multiplayer.GetRemoteSenderId();
-
-        if (requesterPeerId == 0)
-        {
-            requesterPeerId = 1;
-        }
-
-        var requesterEmpire = EmpireController.GetPeerEmpire(requesterPeerId);
-
-        if (requesterEmpire != this)
-        {
-            throw new InvalidOperationException("Client requested action for unowned empire");
-        }
-
-        if (!EntitySelector.TryGetTile(tilePosition, out var target) || target is not BuildingTileController building)
-        {
-            throw new InvalidOperationException("What are you doing brooo");
-        }
-
-        DebugUtility.Print("Applying morale change");
-        building.ApplyEmployeeMoraleChange(-10);
-    }
-
-    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer)]
-    public void RequestTakeover(Vector2I tilePosition)
-    {
-        if (!Multiplayer.IsServer())
-        {
-            RpcId(1, MethodName.RequestTakeover, tilePosition);
+            RpcId(1, MethodName.RequestBuildingTakeover, buildingTilePosition);
             return;
         }
 
@@ -339,7 +311,7 @@ public partial class EmpireController : Node2D
             throw new InvalidOperationException($"Peer {requesterPeerId} requested action for empire owned by {destinationEmpire.GetOwnerPeerId()}");
         }
 
-        if (!EntitySelector.TryGetTile(tilePosition, out var target) ||
+        if (!EntitySelector.TryGetTile(buildingTilePosition, out var target) ||
             target is not BuildingTileController building ||
             !building.IsEligibleForTakeover() ||
             building.OwnerEmpire == destinationEmpire)
@@ -348,10 +320,9 @@ public partial class EmpireController : Node2D
         }
 
         var sourceEmpire = building.OwnerEmpire;
-
         sourceEmpire.TransferBuildingToEmpire(building, destinationEmpire);
 
-        Rpc(MethodName.SyncBuildingTransfer, tilePosition, sourceEmpire.EmpireUid, destinationEmpire.EmpireUid);
+        Rpc(MethodName.SyncBuildingTransfer, buildingTilePosition, sourceEmpire.EmpireUid, destinationEmpire.EmpireUid);
     }
 
     [Rpc()]

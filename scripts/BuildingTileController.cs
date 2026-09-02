@@ -34,11 +34,13 @@ public abstract partial class BuildingTileController : TileController
         OwnerEmpire = ownerEmpire;
     }
 
-    public void ApplyEmployeeMoraleChange(int amount)
+    [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer)]
+    public void RequestChangeEmployeeMorale(int amount)
     {
         if (!Multiplayer.IsServer())
         {
-            throw new InvalidOperationException("Tried to change building morale from client.");
+            RpcId(1, MethodName.RequestChangeEmployeeMorale, amount);
+            return;
         }
 
         if (!CanReceiveEmployeeMoraleChanges())
@@ -47,6 +49,7 @@ public abstract partial class BuildingTileController : TileController
         }
 
         EmployeeMorale = Math.Clamp(EmployeeMorale + amount, 0, 100);
+        DebugUtility.Print($"Morale for building at {TilePosition} changed to {EmployeeMorale}");
         Rpc(MethodName.SyncEmployeeMorale, EmployeeMorale);
     }
 

@@ -55,8 +55,10 @@ public partial class PlayerInputController : Node2D
             }
             else if (keyEvent.Keycode == Key.R)
             {
-                DebugUtility.Print("Requesting debug morale decrease");
-                playerEmpire.RequestBuildingMoraleDecrease(GetMouseTilePosition());
+                if (!EntitySelector.TryGetTile(GetMouseTilePosition(), out var tileController)) return;
+                if (tileController is not BuildingTileController building) return;
+
+                building.RequestChangeEmployeeMorale(-10);
             }
             else if (keyEvent.Keycode == Key.T)
             {
