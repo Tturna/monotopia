@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 
 #nullable enable
@@ -15,6 +16,9 @@ public partial class FactoryTileController : TileController
     public const int BaseProductGenerationRate = 3;
     public const int UpgradedProductGenerationRate = 4;
     public const int BaseCoinRefundOnSale = 2;
+    public const int BaseEmployeeMorale = 100;
+    public const int TakeoverMoraleThreshold = 25;
+    public int EmployeeMorale { get; private set; } = BaseEmployeeMorale;
 
     public bool TryUpgrade()
     {
@@ -42,6 +46,35 @@ public partial class FactoryTileController : TileController
         OwnerEmpire = ownerEmpire;
         IsUpgraded = false;
         ProductGenerationRate = BaseProductGenerationRate;
+        EmployeeMorale = BaseEmployeeMorale;
+    }
+
+    public int ApplyEmployeeMoraleChange(int amount)
+    {
+        if (!Multiplayer.IsServer())
+        {
+            throw new InvalidOperationException("Tried to change factory morale from client");
+        }
+
+        EmployeeMorale = Math.Clamp(EmployeeMorale + amount, 0, 100);
+        return EmployeeMorale;
+    }
+
+    public void SetEmployeeMoraleSync(int value)
+    {
+        EmployeeMorale = Math.Clamp(value, 0, 100);
+    }
+
+    public bool IsWeakEnoughForTakeover() => EmployeeMorale <= TakeoverMoraleThreshold;
+
+    internal void SetOwnerEmpire(EmpireController empire)
+    {
+        OwnerEmpire = empire;
+    }
+
+    internal void ResetForOwnershipTransfer()
+    {
+        WithdrawAllProducts();
     }
 
     public void ServeProducts(StoreTileController targetStore, int amount)
@@ -92,7 +125,7 @@ public partial class FactoryTileController : TileController
 
     public void WithdrawAllProducts()
     {
-        foreach (var store in SupplyTargetsAndCounts.Keys)
+        foreach (var store in SupplyTargetsAndCounts.Keys.ToArray())
         {
             WithdrawProducts(store, SupplyTargetsAndCounts[store]);
         }

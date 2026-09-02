@@ -200,18 +200,99 @@ public partial class EmpireController : Node2D
         }
 	}
 
+    internal void RegisterStore(StoreTileController store)
+    {
+        if (!stores.Contains(store))
+        {
+            stores.Add(store);
+        }
+    }
+
+    internal void UnregisterStore(StoreTileController store)
+    {
+        stores.Remove(store);
+    }
+
+    internal void RegisterFactory(FactoryTileController factory)
+    {
+        if (!factories.Contains(factory))
+        {
+            factories.Add(factory);
+        }
+    }
+
+    internal void UnregisterFactory(FactoryTileController factory)
+    {
+        factories.Remove(factory);
+    }
+
     public void AddNewStoreToEmpire(Vector2I tilePosition, string newStoreUid)
     {
         var storeController = TileGrid.AddStore(tilePosition);
         storeController.InitializeStore(tilePosition, this, newStoreUid);
-        stores.Add(storeController);
+        RegisterStore(storeController);
+    }
+
+    public bool TryTransferBuilding(TileController target, EmpireController destination)
+    {
+        if (destination == this)
+        {
+            return false;
+        }
+
+        if (target is StoreTileController store)
+        {
+            if (store.OwnerEmpire != this)
+            {
+                return false;
+            }
+            foreach (var empire in EntitySelector.GetEmpiresDict().Values)
+            {
+                foreach (var factory in empire.GetAllFactories().ToArray())
+                {
+                    if (factory.SupplyTargetsAndCounts.TryGetValue(store, out var amount))
+                    {
+                        factory.WithdrawProducts(store, amount);
+                    }
+                }
+            }
+            if (hq?.SupplyTarget == store)
+            {
+                hq.WithdrawProducts();
+            }
+            UnregisterStore(store);
+            store.ResetForOwnershipTransfer();
+            destination.RegisterStore(store);
+            store.SetOwnerEmpire(destination);
+        }
+        else if (target is FactoryTileController factory)
+        {
+            if (factory.OwnerEmpire != this)
+            {
+                return false;
+            }
+            factory.ResetForOwnershipTransfer();
+            UnregisterFactory(factory);
+            destination.RegisterFactory(factory);
+            factory.SetOwnerEmpire(destination);
+        }
+        else
+        {
+            return false;
+        }
+
+        RecalculateProductGenerationRate();
+        destination.RecalculateProductGenerationRate();
+        RecalculateCustomersAndIncome();
+        destination.RecalculateCustomersAndIncome();
+        return true;
     }
 
     public void AddNewFactoryToEmpire(Vector2I tilePosition, string newFactoryUid)
     {
         var factoryController = TileGrid.AddFactory(tilePosition);
         factoryController.InitializeFactory(tilePosition, this, newFactoryUid);
-        factories.Add(factoryController);
+        RegisterFactory(factoryController);
         RecalculateProductGenerationRate();
     }
 
@@ -538,5 +619,10 @@ public partial class EmpireController : Node2D
     public List<StoreTileController> GetAllStores()
     {
         return stores;
+    }
+
+    public List<FactoryTileController> GetAllFactories()
+    {
+        return factories;
     }
 }
