@@ -43,7 +43,7 @@ public partial class ExpansionTeamUnit : BaseUnit, IBuildable
         var storeUid = Guid.NewGuid().ToString();
         OwnerEmpire.AddNewStoreToEmpire(TilePosition, storeUid);
 
-        influenceSystem.AddAreaOfInfluenceForPeer(
+        influenceSystem.ChangePeerAreaOfInfluence(
             OwnerEmpire.GetOwnerPeerId(),
             TilePosition,
             StoreTileController.BaseInfluenceAmount,

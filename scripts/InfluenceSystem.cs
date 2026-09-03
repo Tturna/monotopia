@@ -20,16 +20,16 @@ public partial class InfluenceSystem : Node
         polygonBuilder = GodotUtilities.FindNodeOfType<InfluencePolygonBuilder>(GetTree().Root);
     }
 
-    public void AddAreaOfInfluenceForPeer(long peerId, Vector2I centerTilePosition, int influenceAmount, int radius = 1)
+    public void ChangePeerAreaOfInfluence(long peerId, Vector2I centerTilePosition, int signedInfluenceAmount, int radius = 1)
     {
         if (!Multiplayer.IsServer())
         {
             throw new InvalidOperationException("Tried to modify area of influence from a client.");
         }
 
-        if (influenceAmount <= 0)
+        if (signedInfluenceAmount == 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(influenceAmount), "Influence amount must be greater than zero.");
+            throw new ArgumentOutOfRangeException(nameof(signedInfluenceAmount), "Influence amount must not be zero.");
         }
 
         if (radius < 0)
@@ -37,31 +37,6 @@ public partial class InfluenceSystem : Node
             throw new ArgumentOutOfRangeException(nameof(radius), "Influence radius cannot be negative.");
         }
 
-        ApplyAreaOfInfluenceChange(peerId, centerTilePosition, influenceAmount, radius);
-    }
-
-    public void RemoveAreaOfInfluenceFromPeer(long peerId, Vector2I centerTilePosition, int influenceAmount, int radius = 1)
-    {
-        if (!Multiplayer.IsServer())
-        {
-            throw new InvalidOperationException("Tried to modify area of influence from a client.");
-        }
-
-        if (influenceAmount <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(influenceAmount), "Influence amount must be greater than zero.");
-        }
-
-        if (radius < 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(radius), "Influence radius cannot be negative.");
-        }
-
-        ApplyAreaOfInfluenceChange(peerId, centerTilePosition, -influenceAmount, radius);
-    }
-
-    private void ApplyAreaOfInfluenceChange(long peerId, Vector2I centerTilePosition, int signedInfluenceAmount, int radius)
-    {
         var affectedTiles = new List<(Vector2I TilePosition, int Delta)>();
 
         for (var yOffset = -radius; yOffset <= radius; yOffset++)
@@ -98,15 +73,15 @@ public partial class InfluenceSystem : Node
 
         foreach (var (tilePosition, delta) in affectedTiles)
         {
-            if (!tileInfluences.TryGetValue(tilePosition, out var playerInfluences))
+            if (!tileInfluences.TryGetValue(tilePosition, out var playerInfluencesOnTile))
             {
-                playerInfluences = new();
-                tileInfluences.Add(tilePosition, playerInfluences);
+                playerInfluencesOnTile = new();
+                tileInfluences.Add(tilePosition, playerInfluencesOnTile);
             }
 
             int currentInfluence;
 
-            if (playerInfluences.TryGetValue(peerId, out var existingInfluence))
+            if (playerInfluencesOnTile.TryGetValue(peerId, out var existingInfluence))
             {
                 currentInfluence = existingInfluence;
             }
@@ -125,16 +100,17 @@ public partial class InfluenceSystem : Node
 
             if (newInfluence == 0)
             {
-                playerInfluences.Remove(peerId);
+                playerInfluencesOnTile.Remove(peerId);
             }
             else
             {
-                playerInfluences[peerId] = newInfluence;
+                playerInfluencesOnTile[peerId] = newInfluence;
             }
 
             var newTopInfluencer = RecalculateTopInfluencer(
                 tilePosition,
-                preferredPeerId: peerId,
+                actingPeerId: peerId,
+                wasInfluenceAdded: signedInfluenceAmount > 0,
                 out var oldTopInfluencer);
 
             UpdateTopInfluenceTileSets(
@@ -154,7 +130,15 @@ public partial class InfluenceSystem : Node
         SyncInfluencePolygons(peersWhosePolygonsNeedUpdating);
     }
 
-    private long RecalculateTopInfluencer(Vector2I tilePosition, long preferredPeerId, out long oldTopInfluencer)
+    /// <summary>
+    /// Recalculate top influencer of given tile after the influence of a peer was changed.
+    /// Acting peer should be the ID of the peer whose influence was most recently updated.
+    /// </summary>
+    private long RecalculateTopInfluencer(
+        Vector2I tilePosition,
+        long actingPeerId,
+        bool wasInfluenceAdded,
+        out long oldTopInfluencer)
     {
         if (topTileInfluencers.TryGetValue(tilePosition, out var existingTopInfluencer))
         {
@@ -190,20 +174,33 @@ public partial class InfluenceSystem : Node
 
         long topInfluencer = 0;
 
-        if (peersSharingHighestInfluence.Count > 0)
+        if (peersSharingHighestInfluence.Count == 1)
         {
-            if (peersSharingHighestInfluence.Contains(preferredPeerId))
+            topInfluencer = peersSharingHighestInfluence[0];
+        }
+        else if (peersSharingHighestInfluence.Count > 0)
+        {
+            if (wasInfluenceAdded && peersSharingHighestInfluence.Contains(actingPeerId))
             {
+                // If the peer whose influence was most recently updated gained influence
+                // and is now tied with previous top influencers, randomize final owner.
                 var randomPeerIndex = Random.Shared.Next(0, peersSharingHighestInfluence.Count);
                 topInfluencer = peersSharingHighestInfluence[randomPeerIndex];
             }
             else if (oldTopInfluencer > 0 && peersSharingHighestInfluence.Contains(oldTopInfluencer))
             {
+                // If acting peer influence was reduced and top spot is now tied, keep the old owner.
+                // This means players can't lose tiles if their influence is lowered to the level of others.
+                // Also keep old owner if acting peer gained influence but didn't reach the level
+                // of pre-existing top influencers.
                 topInfluencer = oldTopInfluencer;
             }
             else
             {
-                topInfluencer = peersSharingHighestInfluence[0];
+                // If old owner's influence is reduced and other peers now share top spot,
+                // randomize final owner.
+                var randomPeerIndex = Random.Shared.Next(0, peersSharingHighestInfluence.Count);
+                topInfluencer = peersSharingHighestInfluence[randomPeerIndex];
             }
         }
 

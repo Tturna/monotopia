@@ -202,7 +202,7 @@ public partial class PlayerInputController : Node2D
         playerEmpire.AddNewStoreToEmpire(mouseTilePosition, storeUid);
 
         var influenceSystem = GodotUtilities.FindNodeOfType<InfluenceSystem>(GetTree().Root);
-        influenceSystem.AddAreaOfInfluenceForPeer(
+        influenceSystem.ChangePeerAreaOfInfluence(
             playerEmpire.GetOwnerPeerId(),
             mouseTilePosition,
             StoreTileController.BaseInfluenceAmount,

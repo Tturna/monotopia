@@ -321,12 +321,12 @@ public partial class EmpireController : Node2D
 
         if (building is StoreTileController store)
         {
-            influenceSystem.RemoveAreaOfInfluenceFromPeer(
+            influenceSystem.ChangePeerAreaOfInfluence(
                 sourceEmpire.GetOwnerPeerId(),
                 store.TilePosition,
-                StoreTileController.BaseInfluenceAmount,
+                -StoreTileController.BaseInfluenceAmount,
                 StoreTileController.InfluenceRadius);
-            influenceSystem.AddAreaOfInfluenceForPeer(
+            influenceSystem.ChangePeerAreaOfInfluence(
                 destinationEmpire.GetOwnerPeerId(),
                 store.TilePosition,
                 StoreTileController.BaseInfluenceAmount,
