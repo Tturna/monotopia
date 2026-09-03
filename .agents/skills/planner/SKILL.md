@@ -34,6 +34,8 @@ Extract or restate the title and description before proceeding. If only a title 
 
 ## Repository inspection
 
+Read AGENTS.md and follow its instructions.
+
 Start by locating and reading the files relevant to the feature. Typical inspection includes:
 
 - Project instructions and documentation.
