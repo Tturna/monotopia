@@ -14,6 +14,8 @@ public partial class PlayerInputController : Node2D
 
 	public override void _UnhandledInput(InputEvent inputEvent)
 	{
+        if (playerEmpire is null) return;
+
 		if (inputEvent is InputEventMouseButton mouseButtonEvent && mouseButtonEvent.IsPressed())
 		{
             if (mouseButtonEvent.ButtonIndex == MouseButton.Left)
