@@ -100,12 +100,31 @@ public partial class PlayerInputController : Node2D
             throw new InvalidOperationException("Rejected building sale: building is not owned by requester.");
         }
 
+        var soldStore = target as StoreTileController;
+        long[] affectedPeers = [];
+
+        if (soldStore is not null)
+        {
+            var influenceSystem = GodotUtilities.FindNodeOfType<InfluenceSystem>(GetTree().Root);
+            affectedPeers = influenceSystem.ChangePeerAreaOfInfluence(
+                empire.GetOwnerPeerId(),
+                soldStore.TilePosition,
+                -StoreTileController.BaseInfluenceAmount,
+                StoreTileController.InfluenceRadius);
+
+            foreach (var affectedPeer in affectedPeers)
+            {
+                var peerEmpire = EmpireController.GetPeerEmpire(affectedPeer);
+                peerEmpire.RecalculateCustomersAndIncome();
+            }
+        }
+
         empire.SellBuilding(target, refund: true);
-        Rpc(MethodName.SyncSellBuilding, empire.EmpireUid, tilePosition);
+        Rpc(MethodName.SyncSellBuilding, empire.EmpireUid, tilePosition, affectedPeers);
     }
 
     [Rpc()]
-    private void SyncSellBuilding(string empireUid, Vector2I tilePosition)
+    private void SyncSellBuilding(string empireUid, Vector2I tilePosition, long[] influenceAffectedPeers)
     {
         if (!EntitySelector.TryGetEmpire(empireUid, out var empire) || empire is null)
         {
@@ -115,6 +134,17 @@ public partial class PlayerInputController : Node2D
         if (!EntitySelector.TryGetTile(tilePosition, out var target) || target is null)
         {
             throw new InvalidOperationException("Rejected sale sync: target not found.");
+        }
+
+        var soldStore = target as StoreTileController;
+
+        if (soldStore is not null)
+        {
+            foreach (var peer in influenceAffectedPeers)
+            {
+                var peerEmpire = EmpireController.GetPeerEmpire(peer);
+                peerEmpire.RecalculateCustomersAndIncome();
+            }
         }
 
         empire.SellBuilding(target, refund: false);

@@ -20,7 +20,12 @@ public partial class InfluenceSystem : Node
         polygonBuilder = GodotUtilities.FindNodeOfType<InfluencePolygonBuilder>(GetTree().Root);
     }
 
-    public void ChangePeerAreaOfInfluence(long peerId, Vector2I centerTilePosition, int signedInfluenceAmount, int radius = 1)
+    /// <summary>
+    /// Change area of influence positively or negatively for a peer and recalculate the new
+    /// top tile influencers. If top influencers change, also recompute each peers influence
+    /// indicator polygons. Return an array of peers whose control over tiles changed.
+    /// </summary>
+    public long[] ChangePeerAreaOfInfluence(long peerId, Vector2I centerTilePosition, int signedInfluenceAmount, int radius = 1)
     {
         if (!Multiplayer.IsServer())
         {
@@ -128,6 +133,11 @@ public partial class InfluenceSystem : Node
         }
 
         SyncInfluencePolygons(peersWhosePolygonsNeedUpdating);
+
+        var affectedPeers = new long[peersWhosePolygonsNeedUpdating.Count];
+        peersWhosePolygonsNeedUpdating.CopyTo(affectedPeers, 0);
+
+        return affectedPeers;
     }
 
     /// <summary>

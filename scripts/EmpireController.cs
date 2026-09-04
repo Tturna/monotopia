@@ -416,6 +416,12 @@ public partial class EmpireController : Node2D
         return true;
     }
 
+    /// <summary>
+    /// Sells a building and removes any product ties it had. Restores an open real estate tile
+    /// in its place. This does NOT recalculate customers and income when a store is sold.
+    /// Call customer and income recalculation separately for the empires whose tile control
+    /// changes after the store's area of influence is removed (see InfluenceSystem).
+    /// </summary>
     public void SellBuilding(TileController target, bool refund)
     {
         if (Multiplayer.GetRemoteSenderId() == 0 && !Multiplayer.IsServer())
@@ -480,7 +486,6 @@ public partial class EmpireController : Node2D
             Deselect();
         }
 
-        RecalculateCustomersAndIncome();
         TileGrid.RestoreOpenRealEstateTile(target.TilePosition);
     }
 
