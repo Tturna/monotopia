@@ -48,9 +48,21 @@ public partial class UnitSpawner : Node2D
         UnitsContainer.AddChild(unit, forceReadableName: true);
         unit.ResetTurnState();
 
+		if (unit is FounderUnit && unit.GetOwnerEmpire().IsPlayerEmpire)
+		{
+			unit.PositionChanged += OnLocalFounderPositionChanged;
+		}
+
         if (Multiplayer.IsServer())
         {
             unit.ForceMoveToTile(tilePosition);
         }
+	}
+
+	private void OnLocalFounderPositionChanged(BaseUnit unit)
+	{
+		unit.PositionChanged -= OnLocalFounderPositionChanged;
+		var cameraController = GodotUtilities.FindNodeOfType<CameraController>(GetTree().Root);
+		cameraController.FocusOnWorldPosition(unit.Position);
 	}
 }

@@ -15,6 +15,12 @@ public partial class CameraController : Node2D
         camera = (Camera2D)GetNode("./Camera2D");
     }
 
+	public void FocusOnWorldPosition(Vector2 worldPosition)
+	{
+		Position = worldPosition;
+		camera.Zoom = Vector2.One * 2f;
+	}
+
     public override void _Process(double delta)
     {
         var inputVector = Input.GetVector("panLeft", "panRight", "panUp", "panDown");

@@ -39,6 +39,13 @@
 
 [node name="GameRoot" type="Node2D" unique_id=1161755743]
 
+[node name="Camera" type="Node2D" parent="." unique_id=676000897]
+script = ExtResource("13_754j2")
+PanSpeed = 400.0
+
+[node name="Camera2D" type="Camera2D" parent="Camera" unique_id=429827703]
+zoom = Vector2(2, 2)
+
 [node name="TileGrid" type="Node2D" parent="." unique_id=1726203210]
 script = ExtResource("1_vjgi4")
 TileScene = ExtResource("2_kyk2p")
@@ -103,13 +110,6 @@ pauseMenuControl = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer
 continueButton = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/Pause Menu VBox/Continue Button")
 settingsButton = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/Pause Menu VBox/Settings Button")
 disconnectButton = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/Pause Menu VBox/Disconnect Button")
-
-[node name="Camera" type="Node2D" parent="." unique_id=676000897]
-script = ExtResource("13_754j2")
-PanSpeed = 400.0
-
-[node name="Camera2D" type="Camera2D" parent="Camera" unique_id=429827703]
-zoom = Vector2(2, 2)
 
 [node name="Empires Parent" type="Node2D" parent="." unique_id=1893305177]
 

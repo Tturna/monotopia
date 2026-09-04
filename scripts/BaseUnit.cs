@@ -12,6 +12,9 @@ public abstract partial class BaseUnit : Sprite2D
 	}
 	public Vector2I TilePosition { get; private set; } = Vector2I.Zero;
 
+	public delegate void PositionChangedHandler(BaseUnit unit);
+	public event PositionChangedHandler? PositionChanged;
+
 	protected int MovementRange { get; init; } = 1;
 	protected int MaxHealth { get; private set; } = 10;
 	protected int Health { get; private set; }
@@ -245,6 +248,7 @@ public abstract partial class BaseUnit : Sprite2D
 		MovementRangeLeft = newAvailableMovementRange;
 		Position = TileGrid.TileToWorldPosition(tilePosition);
 		EntitySelector.SetUnit(tilePosition, this);
+		PositionChanged?.Invoke(this);
 	}
 
 	new public void SetPosition(Vector2 position)
