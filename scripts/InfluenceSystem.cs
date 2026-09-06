@@ -118,11 +118,21 @@ public partial class InfluenceSystem : Node
                 wasInfluenceAdded: signedInfluenceAmount > 0,
                 out var oldTopInfluencer);
 
-            UpdateTopInfluenceTileSets(
-                tilePosition,
-                oldTopInfluencer,
-                newTopInfluencer,
-                peersWhosePolygonsNeedUpdating);
+            if (oldTopInfluencer != newTopInfluencer)
+            {
+                if (oldTopInfluencer > 0 && peerTopInfluenceTiles.TryGetValue(oldTopInfluencer, out var oldTopTiles))
+                {
+                    oldTopTiles.Remove(tilePosition);
+                    peersWhosePolygonsNeedUpdating.Add(oldTopInfluencer);
+                }
+
+                if (newTopInfluencer > 0)
+                {
+                    EnsurePeerTopInfluenceTiles(newTopInfluencer);
+                    peerTopInfluenceTiles[newTopInfluencer].Add(tilePosition);
+                    peersWhosePolygonsNeedUpdating.Add(newTopInfluencer);
+                }
+            }
 
             Rpc(
                 MethodName.SyncTileInfluenceForPeer,
@@ -136,6 +146,8 @@ public partial class InfluenceSystem : Node
 
         var affectedPeers = new long[peersWhosePolygonsNeedUpdating.Count];
         peersWhosePolygonsNeedUpdating.CopyTo(affectedPeers, 0);
+
+        HandleInfluenceWinCondition(affectedPeers);
 
         return affectedPeers;
     }
@@ -218,27 +230,6 @@ public partial class InfluenceSystem : Node
         return topInfluencer;
     }
 
-    private void UpdateTopInfluenceTileSets(
-        Vector2I tilePosition,
-        long oldTopInfluencer,
-        long newTopInfluencer,
-        HashSet<long> peersWhosePolygonsNeedUpdating)
-    {
-        if (oldTopInfluencer == newTopInfluencer) return;
-
-        if (oldTopInfluencer > 0 && peerTopInfluenceTiles.TryGetValue(oldTopInfluencer, out var oldTopTiles))
-        {
-            oldTopTiles.Remove(tilePosition);
-            peersWhosePolygonsNeedUpdating.Add(oldTopInfluencer);
-        }
-
-        if (newTopInfluencer <= 0) return;
-
-        EnsurePeerTopInfluenceTiles(newTopInfluencer);
-        peerTopInfluenceTiles[newTopInfluencer].Add(tilePosition);
-        peersWhosePolygonsNeedUpdating.Add(newTopInfluencer);
-    }
-
     private void SyncInfluencePolygons(HashSet<long> peersWhosePolygonsNeedUpdating)
     {
         foreach (var peerId in peersWhosePolygonsNeedUpdating)
@@ -318,6 +309,30 @@ public partial class InfluenceSystem : Node
         if (topInfluencerId > 0)
         {
             EnsurePeerTopInfluenceTiles(topInfluencerId).Add(tilePosition);
+        }
+    }
+
+    private void HandleInfluenceWinCondition(long[] updatedPeers)
+    {
+        foreach (var peer in updatedPeers)
+        {
+            var peerEmpire = EmpireController.GetPeerEmpire(peer);
+            if (!peerEmpire.TryGetHq(out var peerHq) || peerHq is null)
+            {
+                // TODO: Determine whether this warning indicates unexpected game state or if
+                // it can happen in valid scenarios like maybe a player has lost already but
+                // they're still on the server spectating.
+                GD.PushWarning($"Peer {peer} doesn't have a valid HQ when handling influence win condition");
+                continue;
+            }
+
+            var topHqInfluencer = topTileInfluencers[peerHq.TilePosition];
+
+            if (peer != topHqInfluencer)
+            {
+                DebugUtility.Print($"Peer {peer} has lost control of their HQ to peer {topHqInfluencer}!");
+                WinConditionSystem.SetPeerControlOverPeer(topHqInfluencer, peer);
+            }
         }
     }
 

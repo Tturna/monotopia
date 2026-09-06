@@ -18,6 +18,7 @@ public partial class GameOrchestrator : Node2D
 		uiController = GodotUtilities.FindNodeOfType<UIController>(rootNode);
 		var turnSystem = GodotUtilities.FindNodeOfType<TurnSystem>(rootNode);
 		ConnectTurnSystemToUI(turnSystem);
+        ConnectTurnSystemToWinConditionSystem(turnSystem);
 
 		if (!Multiplayer.IsServer()) return;
 
@@ -115,6 +116,11 @@ public partial class GameOrchestrator : Node2D
 		turnSystem.TurnTimerUpdated += uiController.SetTurnTimerText;
 		uiController.EndTurnButtonPressed += turnSystem.OnEndTurnButtonPressed;
 	}
+
+    private void ConnectTurnSystemToWinConditionSystem(TurnSystem turnSystem)
+    {
+        WinConditionSystem.Initialize(turnSystem);
+    }
 
 	public void SyncAllEmpireCoins(bool updateBalance = false)
 	{
