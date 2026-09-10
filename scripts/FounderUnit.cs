@@ -4,6 +4,8 @@ using Godot;
 
 public partial class FounderUnit : BaseUnit
 {
+    public const int MoraleBoostPerTurn = 5;
+
     public static Texture2D Sprite => (Texture2D)GD.Load("res://sprites/warrior.png");
 
     private InfluenceSystem influenceSystem;
@@ -20,6 +22,17 @@ public partial class FounderUnit : BaseUnit
     {
         influenceSystem = GodotUtilities.FindNodeOfType<InfluenceSystem>(GetTree().Root);
         base._Ready();
+
+        if (Multiplayer.IsServer())
+        {
+            TurnSystem.TurnStarted += OnTurnStartApplyMoraleAura;
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        TurnSystem.TurnStarted -= OnTurnStartApplyMoraleAura;
+        base._ExitTree();
     }
 
     [Rpc(mode: MultiplayerApi.RpcMode.AnyPeer, CallLocal = true)]
@@ -73,5 +86,24 @@ public partial class FounderUnit : BaseUnit
         }
 
         return actionList.ToArray();
+    }
+
+    private void OnTurnStartApplyMoraleAura(int turn)
+    {
+        if (!Multiplayer.IsServer()) return;
+
+        var affectedPositions = new List<Vector2I> { TilePosition };
+        affectedPositions.AddRange(TileGrid.GetTileNeighbors(TilePosition));
+
+        foreach (var position in affectedPositions)
+        {
+            if (!EntitySelector.TryGetTile(position, out var tile)) continue;
+            if (tile is not BuildingTileController building) continue;
+            if (building.OwnerEmpire != OwnerEmpire) continue;
+            if (!building.CanReceiveEmployeeMoraleChanges()) continue;
+            if (building.EmployeeMorale >= BuildingTileController.BaseEmployeeMorale) continue;
+
+            building.RequestChangeEmployeeMorale(MoraleBoostPerTurn);
+        }
     }
 }
