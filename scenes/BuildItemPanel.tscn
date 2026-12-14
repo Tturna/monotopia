@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bidsvn261x8ld"]
 
 [ext_resource type="Texture2D" uid="uid://drxfj8v5fhfbc" path="res://sprites/warrior.png" id="1_yy1ro"]
-[ext_resource type="Texture2D" uid="uid://dh42xxhofapix" path="res://sprites/coin_icon.png" id="2_sodq7"]
+[ext_resource type="Texture2D" uid="uid://but61u750gvme" path="res://sprites/icon_dollar.png" id="2_yy1ro"]
 
 [node name="Build Item Panel" type="PanelContainer" unique_id=1912122995]
 custom_minimum_size = Vector2(220, 0)
@@ -58,7 +58,7 @@ size_flags_horizontal = 8
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 size_flags_vertical = 4
-texture = ExtResource("2_sodq7")
+texture = ExtResource("2_yy1ro")
 expand_mode = 1
 stretch_mode = 4
 

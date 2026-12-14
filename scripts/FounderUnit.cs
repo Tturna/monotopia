@@ -6,7 +6,7 @@ public partial class FounderUnit : BaseUnit
 {
     public const int MoraleBoostPerTurn = 5;
 
-    public static Texture2D Sprite => (Texture2D)GD.Load("res://sprites/warrior.png");
+    public static Texture2D Sprite => (Texture2D)GD.Load("res://sprites/unit_founder_3.png");
 
     private InfluenceSystem influenceSystem;
 

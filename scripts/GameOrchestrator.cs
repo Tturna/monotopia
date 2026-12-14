@@ -119,7 +119,8 @@ public partial class GameOrchestrator : Node2D
 
     private void ConnectTurnSystemToWinConditionSystem(TurnSystem turnSystem)
     {
-        WinConditionSystem.Initialize(turnSystem);
+        var winConditionSystem = GodotUtilities.FindNodeOfType<WinConditionSystem>(GetTree().Root);
+        winConditionSystem.Initialize(turnSystem);
     }
 
 	public void SyncAllEmpireCoins(bool updateBalance = false)

@@ -27,7 +27,7 @@ public partial class TileGrid : Node2D
 
     public static TileGrid Instance = null!;
 
-    private static int tileGap = 2;
+    private static int tileGap = 0;
     private static Vector2I[] playerTileSpawnPoints = new Vector2I[]
     {
         new Vector2I(3, 3),

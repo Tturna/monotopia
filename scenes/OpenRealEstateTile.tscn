@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://kf0vsoh28ngq"]
 
-[ext_resource type="Texture2D" uid="uid://bat6qe0tdn3a" path="res://sprites/dollartile.png" id="1_4ghec"]
+[ext_resource type="Texture2D" uid="uid://bf4vi6o2th3vc" path="res://sprites/tile_open_real_estate.png" id="1_4ghec"]
 [ext_resource type="Script" uid="uid://dccr4cymxmxii" path="res://scripts/TileController.cs" id="2_cisnd"]
 
 [node name="Sprite2D" type="Sprite2D" unique_id=1765061921]

@@ -7,7 +7,7 @@ public partial class ExpansionTeamUnit : BaseUnit, IBuildable
     public static string ItemName => "Expansion Team";
     public static int Cost => 2;
     public static bool IsUnit => true;
-    public static Texture2D Sprite => (Texture2D)GD.Load("res://sprites/expansionteam.png");
+    public static Texture2D Sprite => (Texture2D)GD.Load("res://sprites/unit_expansionteam_1.png");
 
     public override Texture2D GetSprite() => Sprite;
     public override string GetUnitName() => ItemName;

@@ -23,7 +23,7 @@
 [ext_resource type="PackedScene" uid="uid://d0v4k83kn45jp" path="res://scenes/Empire.tscn" id="12_kyk2p"]
 [ext_resource type="Script" uid="uid://uvbndmdkkg8p" path="res://scripts/PauseMenuController.cs" id="12_vjgi4"]
 [ext_resource type="Script" uid="uid://uaer1wt5dso1" path="res://scripts/CameraController.cs" id="13_754j2"]
-[ext_resource type="Texture2D" uid="uid://dh42xxhofapix" path="res://sprites/coin_icon.png" id="14_i4jil"]
+[ext_resource type="Script" uid="uid://2m0mp74k03ni" path="res://scripts/WinConditionSystem.cs" id="14_7f8l2"]
 [ext_resource type="LabelSettings" uid="uid://brmmuo7fvryem" path="res://UI_Base_Label_Settings.tres" id="15_jai3c"]
 [ext_resource type="PackedScene" uid="uid://cpc1ij2wjxypk" path="res://scenes/WinOverlay.tscn" id="16_1gdd5"]
 [ext_resource type="PackedScene" uid="uid://ck355dmdm242d" path="res://scenes/PlusMinusButtons.tscn" id="17_1gdd5"]
@@ -31,10 +31,12 @@
 [ext_resource type="PackedScene" uid="uid://d2nlqqu8jsp7" path="res://scenes/LoseOverlay.tscn" id="18_45i86"]
 [ext_resource type="Texture2D" uid="uid://dfp04qgosgxbn" path="res://sprites/circleSupplyIndicatorEmpty.png" id="18_m1oc7"]
 [ext_resource type="Texture2D" uid="uid://cg10s5fkkted3" path="res://sprites/circleSupplyIndicatorFull.png" id="19_kbe8o"]
-[ext_resource type="Texture2D" uid="uid://dslwqm7g4j3rs" path="res://sprites/customers_icon.png" id="22_0bq3a"]
 [ext_resource type="PackedScene" uid="uid://c3555l7i2drjl" path="res://scenes/SelectedUnitView.tscn" id="23_bneo8"]
-[ext_resource type="Texture2D" uid="uid://d2jwmjxn1rhpb" path="res://sprites/whatthefuck.png" id="23_i4jil"]
+[ext_resource type="Texture2D" uid="uid://d1wvf2ps4dqwv" path="res://sprites/icon_product.png" id="28_7f8l2"]
+[ext_resource type="StyleBox" uid="uid://vad3ulbor6j6" path="res://new_style_box_flat.tres" id="28_cxum0"]
+[ext_resource type="Texture2D" uid="uid://b80vswdkk3nb1" path="res://sprites/icon_customers.png" id="30_7f8l2"]
 [ext_resource type="PackedScene" uid="uid://0lr8gfkx6h8a" path="res://scenes/OwnedFactoryView.tscn" id="30_jai3c"]
+[ext_resource type="Texture2D" uid="uid://but61u750gvme" path="res://sprites/icon_dollar.png" id="31_7f8l2"]
 [ext_resource type="PackedScene" uid="uid://bms8j4ob4bmy6" path="res://scenes/OwnedStoreView.tscn" id="32_426vi"]
 
 [node name="GameRoot" type="Node2D" unique_id=1161755743]
@@ -66,6 +68,9 @@ script = ExtResource("8_jbgew")
 [node name="InfluencePolygonBuilder" type="Node2D" parent="InfluenceSystem" unique_id=377117743]
 script = ExtResource("9_a85ww")
 
+[node name="WinConditionSystem" type="Node2D" parent="." unique_id=1291644702]
+script = ExtResource("14_7f8l2")
+
 [node name="UnitSpawner" type="Node2D" parent="." unique_id=1947486371 node_paths=PackedStringArray("UnitsContainer")]
 script = ExtResource("9_jbgew")
 UnitsContainer = NodePath("../Units Parent")
@@ -76,9 +81,9 @@ ownedHqViewControl = NodePath("../CanvasLayer/AspectRatioContainer/Owned HQ View
 ownedFactoryViewControl = NodePath("../CanvasLayer/AspectRatioContainer/Owned Factory View")
 ownedStoreViewControl = NodePath("../CanvasLayer/AspectRatioContainer/Owned Store View")
 selectedUnitViewControl = NodePath("../CanvasLayer/AspectRatioContainer/Selected Unit View")
-productsLabel = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox/Products HBox/Products Label")
-customersLabel = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox/Customers HBox/Customers Label")
-coinsLabel = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox/Coins HBox/Coins Label")
+productsLabel = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox/Products HBox/Products Label")
+customersLabel = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox/Customers HBox/Customers Label")
+coinsLabel = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox/Coins HBox/Coins Label")
 turnCountLabel = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Right HBox/VBoxContainer/Turn Count Label")
 turnTimerLabel = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Bot Row HBox/VBoxContainer/Turn Timer Label")
 endTurnButton = NodePath("../CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Bot Row HBox/VBoxContainer/CenterContainer/End Turn Button")
@@ -153,54 +158,69 @@ custom_minimum_size = Vector2(150, 0)
 layout_mode = 2
 size_flags_vertical = 0
 
-[node name="Center HBox" type="HBoxContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox" unique_id=2101533760]
+[node name="Control" type="HBoxContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox" unique_id=1829581908]
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="PanelContainer" type="PanelContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control" unique_id=354956797]
+layout_mode = 2
+size_flags_horizontal = 6
+theme_override_styles/panel = ExtResource("28_cxum0")
+
+[node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer" unique_id=1139282087]
+layout_mode = 2
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_right = 32
+
+[node name="Center HBox" type="HBoxContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer" unique_id=2101533760]
+layout_mode = 2
+size_flags_horizontal = 4
 size_flags_vertical = 0
+theme_override_constants/separation = 24
 alignment = 1
 
-[node name="Products HBox" type="HBoxContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox" unique_id=1315405517]
+[node name="Products HBox" type="HBoxContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox" unique_id=1315405517]
 layout_mode = 2
 
-[node name="Products Icon" type="TextureRect" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox/Products HBox" unique_id=818472095]
+[node name="Products Icon" type="TextureRect" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox/Products HBox" unique_id=818472095]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 size_flags_vertical = 4
-texture = ExtResource("23_i4jil")
+texture = ExtResource("28_7f8l2")
 expand_mode = 2
 
-[node name="Products Label" type="Label" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox/Products HBox" unique_id=101692827]
+[node name="Products Label" type="Label" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox/Products HBox" unique_id=101692827]
 layout_mode = 2
 size_flags_horizontal = 4
 text = "999"
 label_settings = ExtResource("15_jai3c")
 
-[node name="Customers HBox" type="HBoxContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox" unique_id=1496179063]
+[node name="Customers HBox" type="HBoxContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox" unique_id=1496179063]
 layout_mode = 2
 
-[node name="Customers Icon" type="TextureRect" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox/Customers HBox" unique_id=1088701678]
+[node name="Customers Icon" type="TextureRect" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox/Customers HBox" unique_id=1088701678]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
 size_flags_vertical = 4
-texture = ExtResource("22_0bq3a")
+texture = ExtResource("30_7f8l2")
 expand_mode = 2
 
-[node name="Customers Label" type="Label" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox/Customers HBox" unique_id=1563459361]
+[node name="Customers Label" type="Label" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox/Customers HBox" unique_id=1563459361]
 layout_mode = 2
 size_flags_horizontal = 4
 text = "999"
 label_settings = ExtResource("15_jai3c")
 
-[node name="Coins HBox" type="HBoxContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox" unique_id=1606705952]
+[node name="Coins HBox" type="HBoxContainer" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox" unique_id=1606705952]
 layout_mode = 2
 
-[node name="Coins Icon" type="TextureRect" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox/Coins HBox" unique_id=1366772080]
+[node name="Coins Icon" type="TextureRect" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox/Coins HBox" unique_id=1366772080]
 layout_mode = 2
 size_flags_vertical = 4
-texture = ExtResource("14_i4jil")
+texture = ExtResource("31_7f8l2")
 stretch_mode = 2
 
-[node name="Coins Label" type="Label" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Center HBox/Coins HBox" unique_id=2049750665]
+[node name="Coins Label" type="Label" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Top Row HBox/Control/PanelContainer/MarginContainer/Center HBox/Coins HBox" unique_id=2049750665]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4

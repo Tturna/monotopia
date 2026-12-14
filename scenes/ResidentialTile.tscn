@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://mcxu7srwmq4v" path="res://scripts/ResidentialTileController.cs" id="1_1tgfn"]
 [ext_resource type="PackedScene" uid="uid://bvkmb23pk35le" path="res://scenes/Tile.tscn" id="2_xaord"]
-[ext_resource type="Texture2D" uid="uid://b1xanc8whtjei" path="res://sprites/residentialtile.png" id="3_1tgfn"]
+[ext_resource type="Texture2D" uid="uid://ccvdnl8lsgyp5" path="res://sprites/tile_house_yellow.png" id="3_1tgfn"]
 
 [node name="City" type="Node2D" unique_id=1510732706]
 script = ExtResource("1_1tgfn")

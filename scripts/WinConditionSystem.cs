@@ -1,6 +1,7 @@
 using System.Collections.Generic;
+using Godot;
 
-public static class WinConditionSystem
+public partial class WinConditionSystem : Node
 {
     const int InfluenceVictoryRequiredHqControlTurns = 3;
 
@@ -17,8 +18,14 @@ public static class WinConditionSystem
     }
 
     private static Dictionary<long, HashSet<PeerControlData>> peersInfluencingPeersMap = new();
+    private UIController uiController;
 
-    private static void OnTurnStarted(int turn)
+    public override void _Ready()
+    {
+        uiController = GodotUtilities.FindNodeOfType<UIController>(GetTree().Root);
+    }
+
+    private void OnTurnStarted(int turn)
     {
         DebugUtility.Print("Updating influence victory state");
 
@@ -35,6 +42,12 @@ public static class WinConditionSystem
                 if (oldControlTurns + 1 == InfluenceVictoryRequiredHqControlTurns)
                 {
                     DebugUtility.Print($"Peer {controllerPeer} eliminated peer {controlData.VictimPeer} with influence!");
+
+                    if (Multiplayer.GetUniqueId() == controlData.VictimPeer)
+                    {
+                        uiController.ShowGameEndedOverlay(didPlayerWin: false);
+                    }
+
                     continue;
                 }
 
@@ -44,7 +57,7 @@ public static class WinConditionSystem
         }
     }
 
-    public static void Initialize(TurnSystem turnSystem)
+    public void Initialize(TurnSystem turnSystem)
     {
         turnSystem.TurnStarted += OnTurnStarted;
     }
