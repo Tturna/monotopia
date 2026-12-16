@@ -1,5 +1,8 @@
 [gd_scene format=3 uid="uid://1dota62uermp"]
 
+[ext_resource type="StyleBox" uid="uid://cainhqhmoapdc" path="res://UIButtonStyleBox.tres" id="1_xnqrw"]
+[ext_resource type="StyleBox" uid="uid://bi7ph4btvx8sb" path="res://UIButtonDisabledStyleBox.tres" id="2_fh6j5"]
+
 [node name="Owned HQ View" type="Control" unique_id=82809476]
 layout_mode = 3
 anchors_preset = 15
@@ -14,7 +17,7 @@ mouse_filter = 2
 layout_mode = 0
 offset_right = 250.0
 offset_bottom = 648.0
-color = Color(0.34, 0.31302667, 0.2822, 1)
+color = Color(0.44705883, 0.5294118, 0.5803922, 1)
 
 [node name="MarginContainer" type="MarginContainer" parent="." unique_id=975254454]
 layout_mode = 0
@@ -27,52 +30,36 @@ theme_override_constants/margin_bottom = 10
 
 [node name="HQ View Content VBox" type="VBoxContainer" parent="MarginContainer" unique_id=1596842284]
 layout_mode = 2
+theme_override_constants/separation = 8
 
 [node name="HQ Name Panel" type="PanelContainer" parent="MarginContainer/HQ View Content VBox" unique_id=1643730942]
 layout_mode = 2
+theme_override_styles/panel = ExtResource("1_xnqrw")
 
 [node name="HqNameLabel" type="Label" parent="MarginContainer/HQ View Content VBox/HQ Name Panel" unique_id=1909572159]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.8745098, 0.92941177, 0.92941177, 1)
 text = "City name here"
 
 [node name="CoinsGeneratedLabel" type="Label" parent="MarginContainer/HQ View Content VBox" unique_id=2003459632]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.8745098, 0.92941177, 0.92941177, 1)
 text = "Coins generated: 999999"
 
 [node name="SuppliesGeneratedLabel" type="Label" parent="MarginContainer/HQ View Content VBox" unique_id=1438714515]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.8745098, 0.92941177, 0.92941177, 1)
 text = "Supplies generated: 1"
 
 [node name="SuppliesServedLabel" type="Label" parent="MarginContainer/HQ View Content VBox" unique_id=1397442149]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.8745098, 0.92941177, 0.92941177, 1)
 text = "Supplies served: 0"
-
-[node name="CityNameLabel5" type="Label" parent="MarginContainer/HQ View Content VBox" unique_id=2028675630]
-layout_mode = 2
-text = "City name here"
-
-[node name="CityNameLabel6" type="Label" parent="MarginContainer/HQ View Content VBox" unique_id=1550425981]
-layout_mode = 2
-text = "City name here"
-
-[node name="CityNameLabel7" type="Label" parent="MarginContainer/HQ View Content VBox" unique_id=2009498945]
-layout_mode = 2
-text = "City name here"
-
-[node name="CityNameLabel8" type="Label" parent="MarginContainer/HQ View Content VBox" unique_id=1074633762]
-layout_mode = 2
-text = "City name here"
-
-[node name="CityNameLabel9" type="Label" parent="MarginContainer/HQ View Content VBox" unique_id=446057146]
-layout_mode = 2
-text = "City name here"
-
-[node name="CityNameLabel10" type="Label" parent="MarginContainer/HQ View Content VBox" unique_id=646385753]
-layout_mode = 2
-text = "City name here"
 
 [node name="ChooseSupplyTargets" type="Button" parent="MarginContainer/HQ View Content VBox" unique_id=1332503439]
 layout_mode = 2
+theme_override_colors/font_color = Color(0.8745098, 0.92941177, 0.92941177, 1)
+theme_override_styles/normal = ExtResource("1_xnqrw")
 text = "Choose Supply Targets"
 
 [node name="Build List VBox" type="VBoxContainer" parent="MarginContainer/HQ View Content VBox" unique_id=1294284098]
@@ -81,6 +68,7 @@ size_flags_vertical = 3
 
 [node name="Build List Label Panel" type="PanelContainer" parent="MarginContainer/HQ View Content VBox/Build List VBox" unique_id=860589678]
 layout_mode = 2
+theme_override_styles/panel = ExtResource("1_xnqrw")
 
 [node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/HQ View Content VBox/Build List VBox/Build List Label Panel" unique_id=1317899274]
 layout_mode = 2
@@ -88,11 +76,14 @@ layout_mode = 2
 [node name="Label" type="Label" parent="MarginContainer/HQ View Content VBox/Build List VBox/Build List Label Panel/HBoxContainer" unique_id=1829174282]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.8745098, 0.92941177, 0.92941177, 1)
 text = "Buildables"
 
 [node name="Build Button" type="Button" parent="MarginContainer/HQ View Content VBox/Build List VBox/Build List Label Panel/HBoxContainer" unique_id=1575482629]
 layout_mode = 2
 size_flags_horizontal = 8
+theme_override_styles/normal = ExtResource("2_fh6j5")
+theme_override_styles/disabled = ExtResource("2_fh6j5")
 disabled = true
 text = "Build"
 

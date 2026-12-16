@@ -292,7 +292,7 @@ size_flags_vertical = 0
 [node name="ColorRect" type="ColorRect" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Bot Row HBox/VBoxContainer/CenterContainer" unique_id=1215099027]
 custom_minimum_size = Vector2(150, 50)
 layout_mode = 2
-color = Color(0.28482667, 0.44, 0.23759998, 1)
+color = Color(1, 0.5294118, 0.4, 1)
 
 [node name="End Turn Button" type="Button" parent="CanvasLayer/AspectRatioContainer/MarginContainer/VBoxContainer/Bot Row HBox/VBoxContainer/CenterContainer" unique_id=63129807]
 custom_minimum_size = Vector2(150, 50)
